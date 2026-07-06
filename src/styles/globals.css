@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root.dark {
+  --background: 224 24% 7%;
+  --foreground: 210 24% 94%;
+  --card: 222 20% 11%;
+  --card-foreground: 210 24% 94%;
+  --elevated: 220 18% 14%;
+  --muted: 220 16% 15%;
+  --muted-foreground: 218 12% 58%;
+  --border: 220 16% 18%;
+  --border-strong: 220 14% 24%;
+  --primary: 217 92% 62%;
+  --primary-foreground: 210 40% 98%;
+  --success: 152 62% 47%;
+  --warning: 38 94% 58%;
+  --danger: 2 84% 63%;
+  --radius: 12px;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  /* Subtle ambient glow at the top, like Linear/Vercel dark surfaces. */
+  background-image: radial-gradient(120% 60% at 50% -10%, hsl(217 92% 62% / 0.09), transparent 60%);
+  background-attachment: fixed;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border-strong));
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(220 12% 32%);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer utilities {
+  .text-mono {
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+}
