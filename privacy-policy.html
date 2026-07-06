@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Política de Privacidade — Bug Session Recorder</title>
+<style>
+  :root {
+    --bg: #0c0f16; --card: #12161f; --border: #232838;
+    --fg: #e5e9f0; --muted: #8b93a7; --primary: #4d8dfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 48px 20px;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, "Segoe UI", Inter, sans-serif;
+    line-height: 1.6;
+  }
+  .container { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .updated { color: var(--muted); font-size: 13px; margin: 0 0 32px; }
+  h2 { font-size: 15px; margin: 32px 0 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  p, li { font-size: 14px; color: #cbd2e0; }
+  ul { padding-left: 20px; }
+  li { margin-bottom: 6px; }
+  code {
+    font-family: ui-monospace, Menlo, monospace;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 13px;
+    color: var(--fg);
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 16px 0;
+  }
+  a { color: var(--primary); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Política de Privacidade</h1>
+  <p class="updated">Bug Session Recorder — última atualização em 06 de julho de 2026</p>
+
+  <p>
+    O Bug Session Recorder ("a extensão") é uma ferramenta para desenvolvedores que grava
+    automaticamente a sessão de navegação em sites que o próprio usuário escolhe monitorar,
+    para facilitar a reprodução e o diagnóstico de bugs. Esta página explica quais dados a
+    extensão acessa, como são tratados e o controle que você tem sobre eles.
+  </p>
+
+  <h2>Resumo</h2>
+  <div class="card">
+    <ul>
+      <li>Todos os dados capturados ficam <strong>armazenados localmente</strong> no seu navegador.</li>
+      <li>A extensão <strong>não envia dados para nenhum servidor externo</strong>.</li>
+      <li>A captura só acontece nos sites que <strong>você mesmo adiciona</strong> à lista de monitorados.</li>
+      <li>Senhas, tokens e cookies são <strong>automaticamente ocultados</strong> antes de serem salvos.</li>
+      <li>Você pode <strong>limpar o histórico</strong> ou remover um site monitorado a qualquer momento.</li>
+    </ul>
+  </div>
+
+  <h2>Quais dados a extensão coleta</h2>
+  <p>Nos sites que você adicionar à lista de "sites monitorados", a extensão captura:</p>
+  <ul>
+    <li><strong>Interações na página:</strong> cliques (texto do elemento, seletor CSS, posição do clique), envios de formulário (sem os valores digitados) e navegações/trocas de rota.</li>
+    <li><strong>Requisições de rede:</strong> método, URL, parâmetros de consulta, cabeçalhos e corpo das chamadas <code>fetch</code>/<code>XHR</code>, junto com a resposta correspondente (status, cabeçalhos, corpo e tempo de resposta).</li>
+    <li><strong>Erros de console:</strong> mensagens de <code>console.error</code>, exceções não tratadas e promises rejeitadas.</li>
+    <li><strong>Informações técnicas da sessão:</strong> URL, título da página, navegador, sistema operacional e resolução de tela.</li>
+  </ul>
+  <p>
+    A extensão <strong>não</strong> coleta senhas digitadas em campos do tipo <code>password</code>,
+    nem grava vídeo, áudio ou capturas de tela.
+  </p>
+
+  <h2>Como os dados são tratados</h2>
+  <p>
+    Antes de qualquer dado ser armazenado, a extensão aplica uma sanitização automática: campos e
+    cabeçalhos como <code>authorization</code>, <code>cookie</code>, <code>set-cookie</code>, além de
+    quaisquer campos cujo nome contenha <code>password</code>, <code>token</code>, <code>secret</code>
+    ou <code>apikey</code>, têm seu valor substituído por <code>[REDACTED]</code> — tanto nos dados
+    salvos quanto nos arquivos exportados.
+  </p>
+
+  <h2>Onde os dados ficam armazenados</h2>
+  <p>
+    Todos os dados capturados são salvos localmente no navegador, usando <code>IndexedDB</code> e
+    <code>chrome.storage.local</code>. Nada é transmitido pela rede pela extensão — não há servidor,
+    backend ou serviço de analytics associado a ela. Apenas as últimas sessões são mantidas; sessões
+    mais antigas são removidas automaticamente para limitar o uso de espaço.
+  </p>
+
+  <h2>Compartilhamento de dados</h2>
+  <p>
+    A extensão não vende, aluga nem transfere seus dados a terceiros. Os dados só saem do
+    armazenamento local quando <strong>você mesmo</strong> clica em "Compartilhar Bug" (ou exporta uma
+    requisição individual), momento em que um arquivo <code>.json</code> e/ou <code>.html</code> é
+    baixado diretamente para o seu computador através do próprio Chrome — o arquivo resultante é de
+    inteira responsabilidade e controle do usuário a partir do download.
+  </p>
+
+  <h2>Seu controle sobre os dados</h2>
+  <ul>
+    <li>A captura só é ativada nos sites que você explicitamente adicionar em "Configurações".</li>
+    <li>Você pode remover um site da lista de monitorados a qualquer momento, interrompendo a captura.</li>
+    <li>Você pode limpar o histórico da sessão atual a qualquer momento pelo próprio painel da extensão.</li>
+    <li>Desinstalar a extensão remove todos os dados armazenados localmente por ela.</li>
+  </ul>
+
+  <h2>Alterações a esta política</h2>
+  <p>
+    Esta política pode ser atualizada caso a extensão passe por mudanças relevantes na forma como
+    trata dados. A data no topo desta página indica a versão mais recente.
+  </p>
+
+  <h2>Contato</h2>
+  <p>
+    Dúvidas sobre esta política podem ser enviadas para
+    <a href="mailto:SEU_EMAIL_AQUI">SEU_EMAIL_AQUI</a>.
+  </p>
+
+  <footer>Bug Session Recorder — ferramenta local de captura de sessão para reprodução de bugs.</footer>
+</div>
+</body>
+</html>
