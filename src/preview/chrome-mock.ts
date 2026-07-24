@@ -66,6 +66,8 @@ function fakeEvent() {
   return { addListener: (_f: any) => void 0, removeListener: (_f: any) => void 0 };
 }
 
+const storageListeners: Array<(changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void> = [];
+
 const FAKE_DETAILS: Record<string, any> = {
   r1: {
     request: {
@@ -177,6 +179,35 @@ const chromeMock = {
   windows: {
     WINDOW_ID_NONE: -1,
     onFocusChanged: fakeEvent(),
+  },
+  storage: {
+    local: {
+      async get(key: string) {
+        const raw = localStorage.getItem(`chrome-mock:${key}`);
+        return raw ? { [key]: JSON.parse(raw) } : {};
+      },
+      async set(items: Record<string, unknown>) {
+        for (const [key, value] of Object.entries(items)) {
+          const oldRaw = localStorage.getItem(`chrome-mock:${key}`);
+          localStorage.setItem(`chrome-mock:${key}`, JSON.stringify(value));
+          storageListeners.forEach((fn) =>
+            fn({ [key]: { oldValue: oldRaw ? JSON.parse(oldRaw) : undefined, newValue: value } }, "local"),
+          );
+        }
+      },
+      async remove(key: string) {
+        const oldRaw = localStorage.getItem(`chrome-mock:${key}`);
+        localStorage.removeItem(`chrome-mock:${key}`);
+        storageListeners.forEach((fn) => fn({ [key]: { oldValue: oldRaw ? JSON.parse(oldRaw) : undefined, newValue: undefined } }, "local"));
+      },
+    },
+    onChanged: {
+      addListener: (fn: (...args: any[]) => void) => storageListeners.push(fn),
+      removeListener: (fn: (...args: any[]) => void) => {
+        const i = storageListeners.indexOf(fn);
+        if (i >= 0) storageListeners.splice(i, 1);
+      },
+    },
   },
 };
 

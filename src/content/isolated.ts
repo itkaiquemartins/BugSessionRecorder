@@ -1,6 +1,7 @@
 import { attachDomListeners } from "./dom-events";
 import { isBridgeMessage } from "./network-bridge";
 import type { ExtensionMessage, SessionSummary } from "@/types/messages";
+import { t } from "@/lib/i18n";
 
 const MAIN_WORLD_HANDSHAKE_TIMEOUT_MS = 1500;
 
@@ -93,7 +94,7 @@ async function init(): Promise<void> {
     sendToBackground({
       kind: "capture-event",
       eventType: "console-warn",
-      summary: "Captura de rede/console indisponível nesta página",
+      summary: t.session.mainWorldWarning,
       details: { reason: "main-world-not-injected" },
     });
   }

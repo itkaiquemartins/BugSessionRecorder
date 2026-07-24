@@ -2,6 +2,7 @@ import type { TimelineEvent } from "@/types/timeline-event";
 import { TimelineItem } from "./TimelineItem";
 import { EmptyState } from "@/components/EmptyState";
 import { ActivityIcon } from "@/components/icons";
+import { t } from "@/lib/i18n";
 
 export function TimelineList({
   events,
@@ -12,11 +13,7 @@ export function TimelineList({
 }) {
   if (events.length === 0) {
     return (
-      <EmptyState
-        icon={ActivityIcon}
-        title="Nenhum evento ainda"
-        description="Interaja com a página para começar a gravar a sessão."
-      />
+      <EmptyState icon={ActivityIcon} title={t.session.emptyNoEventsTitle} description={t.session.emptyNoEventsDescription} />
     );
   }
 

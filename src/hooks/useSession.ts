@@ -91,6 +91,13 @@ export function useSession() {
     }
   }, [summary?.sessionId]);
 
+  const captureScreenshot = useCallback(async () => {
+    const tabId = activeTabIdRef.current;
+    if (tabId === undefined) return false;
+    const result = await sendMessage<{ ok: boolean }>({ kind: "capture-screenshot", tabId });
+    return result?.ok ?? false;
+  }, []);
+
   const clearSession = useCallback(async () => {
     const tabId = activeTabIdRef.current;
     if (tabId === undefined) return;
@@ -98,5 +105,5 @@ export function useSession() {
     await refresh(tabId);
   }, [refresh]);
 
-  return { tab, summary, timeline, loading, exporting, exportSession, clearSession };
+  return { tab, summary, timeline, loading, exporting, exportSession, captureScreenshot, clearSession };
 }

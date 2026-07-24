@@ -1,28 +1,24 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import type { TimelineEvent, TimelineEventType } from "@/types/timeline-event";
 import { formatClock, cn } from "@/lib/utils";
-import {
-  GlobeIcon,
-  CompassIcon,
-  PointerIcon,
-  SendIcon,
-  SwapIcon,
-  AlertOctagonIcon,
-  AlertTriangleIcon,
-} from "@/components/icons";
+import { GlobeIcon, CompassIcon, PointerIcon, SendIcon, AlertOctagonIcon, AlertTriangleIcon, ClockIcon } from "@/components/icons";
 
 type Tone = "blue" | "neutral" | "success" | "warning" | "danger";
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
 
-const TYPE_META: Record<TimelineEventType, { icon: IconType; tone: Tone }> = {
+const TYPE_META: Record<Exclude<TimelineEventType, "http">, { icon: IconType; tone: Tone }> = {
   navigation: { icon: GlobeIcon, tone: "blue" },
   "route-change": { icon: CompassIcon, tone: "blue" },
   click: { icon: PointerIcon, tone: "neutral" },
   submit: { icon: SendIcon, tone: "neutral" },
-  http: { icon: SwapIcon, tone: "neutral" },
   "console-error": { icon: AlertOctagonIcon, tone: "danger" },
   "console-warn": { icon: AlertTriangleIcon, tone: "warning" },
 };
+
+/** Methods long enough to overflow the fixed-size badge get shortened (DELETE -> DEL). */
+function methodBadgeLabel(method: string): string {
+  return method.length > 5 ? method.slice(0, 3) : method;
+}
 
 const BADGE_TONE: Record<Tone, string> = {
   blue: "bg-primary/12 text-primary ring-primary/20",
@@ -30,14 +26,6 @@ const BADGE_TONE: Record<Tone, string> = {
   success: "bg-success/12 text-success ring-success/20",
   warning: "bg-warning/12 text-warning ring-warning/25",
   danger: "bg-danger/12 text-danger ring-danger/25",
-};
-
-const CHIP_TONE: Record<Tone, string> = {
-  blue: "bg-primary/12 text-primary",
-  neutral: "bg-muted text-muted-foreground",
-  success: "bg-success/14 text-success",
-  warning: "bg-warning/14 text-warning",
-  danger: "bg-danger/14 text-danger",
 };
 
 function methodTone(method: string): Tone {
@@ -55,14 +43,6 @@ function statusTone(status: number): Tone {
   return "success";
 }
 
-function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none text-mono", CHIP_TONE[tone])}>
-      {children}
-    </span>
-  );
-}
-
 const STATUS_PILL: Record<Tone, string> = {
   blue: "bg-primary/15 text-primary ring-1 ring-inset ring-primary/30",
   neutral: "bg-muted text-foreground ring-1 ring-inset ring-border-strong",
@@ -71,7 +51,7 @@ const STATUS_PILL: Record<Tone, string> = {
   danger: "bg-danger/20 text-danger ring-1 ring-inset ring-danger/45",
 };
 
-/** A louder version of Chip used specifically to make HTTP statuses stand out. */
+/** A loud badge used specifically to make HTTP statuses stand out. */
 function StatusPill({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span
@@ -89,12 +69,11 @@ function formatMs(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
 }
 
-/** Renders an HTTP row: method + path on the left, pending spinner or status pill on the right. */
+/** Renders an HTTP row: path on the left (method now lives in the badge), pending spinner or status pill on the right. */
 function HttpRow({ http }: { http: NonNullable<TimelineEvent["http"]> }) {
   const pending = http.status === null;
   return (
     <div className="flex w-full items-center gap-2">
-      <Chip tone={methodTone(http.method)}>{http.method}</Chip>
       <span className="min-w-0 flex-1 truncate text-mono text-[13px] text-foreground/90">{http.path}</span>
       {pending ? (
         <span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground/70">
@@ -112,20 +91,27 @@ function HttpRow({ http }: { http: NonNullable<TimelineEvent["http"]> }) {
   );
 }
 
-/** Resolves the icon-badge tone and rendered content, keeping the badge color in sync with HTTP method/status. */
-function classify(event: TimelineEvent): { icon: IconType; tone: Tone; content: ReactNode } {
-  const base = TYPE_META[event.type];
-
-  if (event.type === "http" && event.http) {
-    const { status } = event.http;
-    // Pending rows stay blue; resolved rows take the status color (red on 5xx, etc).
-    const tone: Tone = status === null ? "blue" : statusTone(status);
-    return { icon: base.icon, tone, content: <HttpRow http={event.http} /> };
+/** Resolves the badge tone/shape and rendered content. HTTP rows show the method (Swagger-style coloring) instead of an icon. */
+function classify(event: TimelineEvent): { badge: ReactNode; badgeShape: "circle" | "pill"; tone: Tone; content: ReactNode } {
+  if (event.type === "http") {
+    const { http } = event;
+    return {
+      badge: (
+        <span className="text-[10px] font-bold uppercase tracking-tight">
+          {http ? methodBadgeLabel(http.method) : "?"}
+        </span>
+      ),
+      badgeShape: "pill",
+      tone: http ? methodTone(http.method) : "neutral",
+      content: http ? <HttpRow http={http} /> : null,
+    };
   }
 
+  const base = TYPE_META[event.type];
   const clampable = event.type === "console-error" || event.type === "console-warn";
   return {
-    icon: base.icon,
+    badge: <base.icon className="h-[15px] w-[15px]" />,
+    badgeShape: "circle",
     tone: base.tone,
     content: (
       <p className={cn("text-[13px] leading-snug text-foreground/90", clampable ? "line-clamp-2" : "truncate")}>
@@ -144,13 +130,14 @@ export function TimelineItem({
   isLast: boolean;
   onSelect?: (requestId: string) => void;
 }) {
-  const { icon: Icon, tone, content } = classify(event);
+  const { badge, badgeShape, tone, content } = classify(event);
   const clickable = event.type === "http" && !!event.requestId && !!onSelect;
 
   const body = (
     <>
       <div>{content}</div>
-      <span className="mt-0.5 block text-mono text-[11px] tabular-nums text-muted-foreground/70">
+      <span className="mt-0.5 flex items-center gap-1 text-mono text-[11px] tabular-nums text-muted-foreground/70">
+        <ClockIcon className="h-3 w-3" />
         {formatClock(event.timestamp)}
       </span>
     </>
@@ -161,11 +148,12 @@ export function TimelineItem({
       <div className="flex flex-col items-center">
         <span
           className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-transform group-hover:scale-105",
+            "flex h-8 w-8 shrink-0 items-center justify-center ring-1 ring-inset transition-transform group-hover:scale-105",
+            badgeShape === "pill" ? "rounded-md" : "rounded-lg",
             BADGE_TONE[tone],
           )}
         >
-          <Icon className="h-[15px] w-[15px]" />
+          {badge}
         </span>
         {!isLast && <span className="my-1 w-px flex-1 bg-gradient-to-b from-border-strong/70 to-border/30" />}
       </div>
@@ -173,12 +161,12 @@ export function TimelineItem({
         <button
           type="button"
           onClick={() => onSelect!(event.requestId!)}
-          className="-mx-2 mb-4 min-w-0 flex-1 cursor-pointer rounded-lg px-2 py-1 text-left transition-colors hover:bg-muted/50"
+          className="-mx-2 -mt-2 mb-3 min-w-0 flex-1 cursor-pointer rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50"
         >
           {body}
         </button>
       ) : (
-        <div className="min-w-0 flex-1 pb-4">{body}</div>
+        <div className="min-w-0 flex-1 pb-5">{body}</div>
       )}
     </li>
   );

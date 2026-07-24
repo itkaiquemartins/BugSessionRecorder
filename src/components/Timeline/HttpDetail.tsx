@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import type { ExtensionMessage, HttpDetail as HttpDetailData } from "@/types/messages";
 import { JsonBlock } from "@/components/JsonBlock";
+import { CopyButton } from "@/components/CopyButton";
 import { Skeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeftIcon, ShareIcon, CheckIcon } from "@/components/icons";
+import { ArrowLeftIcon, ShareIcon, CheckIcon, ChevronRightIcon, ClockIcon } from "@/components/icons";
 import { cn, formatClock } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 type Tone = "blue" | "neutral" | "success" | "warning" | "danger";
 
@@ -55,14 +57,40 @@ function StatusPill({ tone, children }: { tone: Tone; children: React.ReactNode 
   );
 }
 
-function Section({ title, meta, children }: { title: string; meta?: string; children: React.ReactNode }) {
+function Section({
+  title,
+  meta,
+  children,
+  collapsible,
+  defaultCollapsed,
+}: {
+  title: string;
+  meta?: string;
+  children: React.ReactNode;
+  collapsible?: boolean;
+  defaultCollapsed?: boolean;
+}) {
+  const [collapsed, setCollapsed] = useState(!!collapsible && !!defaultCollapsed);
+  const expanded = !collapsible || !collapsed;
+
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
+        {collapsible ? (
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ChevronRightIcon className={cn("h-3 w-3 transition-transform", expanded && "rotate-90")} />
+            {title}
+          </button>
+        ) : (
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
+        )}
         {meta && <span className="text-mono text-[10px] text-muted-foreground/60">{meta}</span>}
       </div>
-      {children}
+      {expanded && children}
     </section>
   );
 }
@@ -70,7 +98,7 @@ function Section({ title, meta, children }: { title: string; meta?: string; chil
 function KeyValues({ data }: { data: Record<string, string> }) {
   const entries = Object.entries(data);
   if (entries.length === 0) {
-    return <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">— nenhum</p>;
+    return <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">{t.httpDetail.none}</p>;
   }
   return (
     <dl className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-background/60">
@@ -124,7 +152,6 @@ export function HttpDetail({ requestId, onBack }: { requestId: string; onBack: (
 
   const request = detail?.request ?? null;
   const response = detail?.response ?? null;
-  const isError = response !== null && (response.status === 0 || response.status >= 400);
 
   return (
     <div className="flex flex-col gap-4 p-4 animate-fade-in">
@@ -133,7 +160,7 @@ export function HttpDetail({ requestId, onBack }: { requestId: string; onBack: (
         className="flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeftIcon className="h-4 w-4" />
-        Voltar para a timeline
+        {t.httpDetail.back}
       </button>
 
       {loading && !detail ? (
@@ -143,7 +170,7 @@ export function HttpDetail({ requestId, onBack }: { requestId: string; onBack: (
           <Skeleton className="h-24 w-full" />
         </div>
       ) : !request ? (
-        <p className="text-sm text-muted-foreground">Detalhes não disponíveis para esta requisição.</p>
+        <p className="text-sm text-muted-foreground">{t.httpDetail.detailsUnavailable}</p>
       ) : (
         <>
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-card/60 p-3.5">
@@ -156,59 +183,67 @@ export function HttpDetail({ requestId, onBack }: { requestId: string; onBack: (
               ) : (
                 <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span className="h-3 w-3 animate-spin rounded-full border border-muted-foreground/30 border-t-primary" />
-                  aguardando resposta
+                  {t.httpDetail.waitingResponse}
                 </span>
               )}
-              {response?.durationMs !== undefined && (
-                <span className="ml-auto text-mono text-[11px] text-muted-foreground/70">
-                  {response.durationMs >= 1000 ? `${(response.durationMs / 1000).toFixed(1)}s` : `${Math.round(response.durationMs)}ms`}
+              <span className="ml-auto flex items-center gap-1.5 text-muted-foreground/60">
+                <span className="flex items-center gap-1">
+                  <ClockIcon className="h-3 w-3" />
+                  <span className="text-mono text-[10px]">{formatClock(request.timestamp)}</span>
                 </span>
-              )}
+                {response?.durationMs !== undefined && (
+                  <>
+                    <span className="text-muted-foreground/30">•</span>
+                    <span className="text-mono text-[11px] text-muted-foreground/70">
+                      {response.durationMs >= 1000 ? `${(response.durationMs / 1000).toFixed(1)}s` : `${Math.round(response.durationMs)}ms`}
+                    </span>
+                  </>
+                )}
+              </span>
             </div>
-            <p className="break-all text-mono text-[12px] leading-relaxed text-foreground/90">{request.url}</p>
-            <p className="text-mono text-[10px] text-muted-foreground/60">{formatClock(request.timestamp)}</p>
-            <Button
-              size="sm"
-              variant={isError ? "default" : "outline"}
-              onClick={exportRequest}
+            <div className="flex items-start gap-1.5">
+              <p className="min-w-0 flex-1 break-all text-mono text-[12px] leading-relaxed text-foreground/90">{request.url}</p>
+              <CopyButton text={request.url} label={t.httpDetail.copyUrl} />
+            </div>
+            <Button size="sm" onClick={exportRequest}
               disabled={exportState === "exporting"}
               className="mt-1"
             >
               {exportState === "done" ? (
                 <>
                   <CheckIcon className="h-3.5 w-3.5" />
-                  JSON baixado
+                  {t.httpDetail.jsonDownloaded}
                 </>
               ) : (
                 <>
                   <ShareIcon className="h-3.5 w-3.5" />
-                  {exportState === "exporting" ? "Exportando..." : "Compartilhar requisição (JSON)"}
+                  {exportState === "exporting" ? t.httpDetail.exporting : t.httpDetail.shareRequest}
                 </>
               )}
             </Button>
           </div>
 
-          <Section title="Query params">
+          <Section title={t.httpDetail.queryParams}>
             <KeyValues data={request.queryParams} />
           </Section>
 
-          <Section title="Request">
+          <Section title={t.httpDetail.requestHeaders} collapsible defaultCollapsed>
             <KeyValues data={request.headers} />
           </Section>
-          <Section title="Request body">
+          <Section title={t.httpDetail.requestBody}>
             <JsonBlock value={request.body} />
           </Section>
 
-          <Section title="Response" meta={response ? undefined : "pendente"}>
+          <Section title={t.httpDetail.responseHeaders} meta={response ? undefined : t.httpDetail.pending} collapsible defaultCollapsed>
             {response ? <KeyValues data={response.headers} /> : (
-              <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">Aguardando resposta…</p>
+              <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">{t.httpDetail.waitingResponseBody}</p>
             )}
           </Section>
-          <Section title="Response body">
+          <Section title={t.httpDetail.responseBody}>
             {response ? (
               <JsonBlock value={response.body} />
             ) : (
-              <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">Aguardando resposta…</p>
+              <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">{t.httpDetail.waitingResponseBody}</p>
             )}
           </Section>
         </>

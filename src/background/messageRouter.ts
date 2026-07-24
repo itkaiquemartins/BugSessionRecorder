@@ -5,6 +5,7 @@ import { ExportService } from "@/services/ExportService";
 import { sanitizeBody, sanitizeHeaders } from "@/utils/sanitize";
 import type { ExtensionMessage, SessionSummary } from "@/types/messages";
 import type { SessionInfo } from "@/types/session";
+import { t } from "@/lib/i18n";
 
 interface TabSessionState {
   sessionId: string;
@@ -39,6 +40,21 @@ function safePathname(url: string, base: string | undefined): string {
     return new URL(url, base).pathname;
   } catch {
     return url;
+  }
+}
+
+/**
+ * captureVisibleTab only ever captures whichever tab is currently active/visible in
+ * its window — there's no way to screenshot a background tab. Fails (returns
+ * undefined) on restricted pages (chrome://, Web Store) or if the tab is gone.
+ */
+async function captureTabScreenshot(tabId: number | undefined): Promise<string | undefined> {
+  if (tabId === undefined) return undefined;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    return await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+  } catch {
+    return undefined;
   }
 }
 
@@ -251,7 +267,10 @@ export async function handleMessage(
         sessionId: state.sessionId,
         timestamp: Date.now(),
         type: message.level === "error" ? "console-error" : "console-warn",
-        summary: `Console ${message.level === "error" ? "erro" : "aviso"}: ${message.message.slice(0, 120)}`,
+        summary:
+          message.level === "error"
+            ? t.domEvents.consoleError(message.message.slice(0, 120))
+            : t.domEvents.consoleWarn(message.message.slice(0, 120)),
       });
       return;
     }
@@ -306,6 +325,14 @@ export async function handleMessage(
         await chrome.downloads.download({ url: html.url, filename: html.filename, saveAs: false });
       }
       return { json, html };
+    }
+
+    case "capture-screenshot": {
+      const dataUrl = await captureTabScreenshot(message.tabId);
+      if (!dataUrl) return { ok: false };
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      await chrome.downloads.download({ url: dataUrl, filename: `bug-screenshot-${timestamp}.png`, saveAs: false });
+      return { ok: true };
     }
 
     case "export-request": {

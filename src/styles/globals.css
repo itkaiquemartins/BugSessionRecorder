@@ -1,3 +1,10 @@
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-ext-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-ext-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-ext-600.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -17,7 +24,7 @@
   --success: 152 62% 47%;
   --warning: 38 94% 58%;
   --danger: 2 84% 63%;
-  --radius: 12px;
+  --radius: 16px;
 }
 
 html,

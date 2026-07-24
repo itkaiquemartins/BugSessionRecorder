@@ -24,6 +24,7 @@ export type ExtensionMessage =
   | { kind: "get-monitored-sites" }
   | { kind: "set-monitored-sites"; origins: string[] }
   | { kind: "export-session"; sessionId: string }
+  | { kind: "capture-screenshot"; tabId: number }
   | { kind: "clear-session"; tabId: number }
   | { kind: "main-world-ready" };
 

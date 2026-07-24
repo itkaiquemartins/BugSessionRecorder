@@ -1,4 +1,5 @@
 import type { TimelineEventType } from "@/types/timeline-event";
+import { t } from "@/lib/i18n";
 
 export interface DomEventPayload {
   type: TimelineEventType;
@@ -39,7 +40,7 @@ function describeTarget(
   point?: { x: number; y: number },
 ): { label: string; details: Record<string, unknown> } {
   if (!(target instanceof Element)) {
-    return { label: "elemento", details: {} };
+    return { label: t.domEvents.genericElement, details: {} };
   }
   const clickable = target.closest("button, a, [role='button'], input[type='submit'], input[type='button']") ?? target;
   const text = (clickable.textContent ?? "").trim().slice(0, 80);
@@ -60,14 +61,14 @@ function describeTarget(
 export function attachDomListeners(emit: Emit): () => void {
   const onClick = (event: MouseEvent) => {
     const { label, details } = describeTarget(event.target, { x: event.clientX, y: event.clientY });
-    emit({ type: "click", summary: `Clique "${label}"`, details });
+    emit({ type: "click", summary: t.domEvents.clickLabel(label), details });
   };
 
   const onSubmit = (event: SubmitEvent) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
     emit({
       type: "submit",
-      summary: `Envio de formulário${form?.id ? ` "${form.id}"` : ""}`,
+      summary: t.domEvents.submitLabel(form?.id),
       details: {
         formId: form?.id || undefined,
         action: form?.action || undefined,
@@ -78,7 +79,7 @@ export function attachDomListeners(emit: Emit): () => void {
 
   emit({
     type: "navigation",
-    summary: "Página carregada",
+    summary: t.domEvents.pageLoaded,
     details: {
       url: window.location.href,
       title: document.title,
@@ -90,7 +91,7 @@ export function attachDomListeners(emit: Emit): () => void {
   const notifyRouteChange = () => {
     if (window.location.href === lastUrl) return;
     lastUrl = window.location.href;
-    emit({ type: "route-change", summary: `Navegação para ${window.location.pathname}`, details: { url: window.location.href } });
+    emit({ type: "route-change", summary: t.domEvents.routeChange(window.location.pathname), details: { url: window.location.href } });
   };
 
   const originalPushState = history.pushState;
