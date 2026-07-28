@@ -2,6 +2,9 @@ import { SessionStorageService } from "@/services/SessionStorageService";
 import { CaptureGateService } from "@/services/CaptureGateService";
 import { SessionInfoService } from "@/services/SessionInfoService";
 import { ExportService } from "@/services/ExportService";
+import { ReplayService } from "@/services/ReplayService";
+import { ReplaySettingsService } from "@/services/ReplaySettingsService";
+import { SessionTokenCacheService } from "@/services/SessionTokenCacheService";
 import { sanitizeBody, sanitizeHeaders } from "@/utils/sanitize";
 import type { ExtensionMessage, SessionSummary } from "@/types/messages";
 import type { SessionInfo } from "@/types/session";
@@ -183,6 +186,7 @@ export async function handleMessage(
       const requestId = crypto.randomUUID();
       state.pendingRequests.set(message.tempRequestKey, requestId);
       state.requestCount += 1;
+      await SessionTokenCacheService.captureFromHeaders(requestId, message.request.headers);
       await SessionStorageService.addRequest({
         id: requestId,
         sessionId: state.sessionId,
@@ -341,6 +345,29 @@ export async function handleMessage(
       await chrome.downloads.download({ url: result.url, filename: result.filename, saveAs: true });
       return result;
     }
+
+    case "replay-request":
+      return ReplayService.replay(message.requestId, message.targetOrigin, message.overrideToken);
+
+    case "get-request-auth-token":
+      return SessionTokenCacheService.getToken(message.requestId);
+
+    case "set-site-token-active":
+      await SessionTokenCacheService.setActiveFlag(message.active);
+      return;
+
+    case "get-site-token-active":
+      return SessionTokenCacheService.getActiveFlag();
+
+    case "get-replay-token":
+      return ReplaySettingsService.getToken();
+
+    case "set-replay-token":
+      await ReplaySettingsService.setToken(message.token);
+      return;
+
+    case "get-replay-last-origin":
+      return ReplaySettingsService.getLastOrigin();
 
     default:
       return;

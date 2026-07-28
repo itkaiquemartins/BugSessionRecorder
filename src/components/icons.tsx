@@ -33,6 +33,7 @@ export {
   Camera as CameraIcon,
   Video as VideoIcon,
   Pause as PauseIcon,
+  HelpCircle as HelpCircleIcon,
 } from "lucide-react";
 
 /** SendHorizontal's ink is visually left-heavy; a shifted viewBox recenters it optically. */

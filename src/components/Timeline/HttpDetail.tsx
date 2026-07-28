@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ExtensionMessage, HttpDetail as HttpDetailData } from "@/types/messages";
+import type { ExtensionMessage, HttpDetail as HttpDetailData, ReplayResult } from "@/types/messages";
 import { JsonBlock } from "@/components/JsonBlock";
 import { CopyButton } from "@/components/CopyButton";
 import { Skeleton } from "@/components/Skeleton";
@@ -95,6 +95,14 @@ function Section({
   );
 }
 
+function isBodyEmpty(value: unknown): boolean {
+  return value == null || value === "";
+}
+
+function isRecordEmpty(data: Record<string, string> | undefined): boolean {
+  return !data || Object.keys(data).length === 0;
+}
+
 function KeyValues({ data }: { data: Record<string, string> }) {
   const entries = Object.entries(data);
   if (entries.length === 0) {
@@ -116,10 +124,55 @@ async function fetchDetail(requestId: string): Promise<HttpDetailData> {
   return chrome.runtime.sendMessage({ kind: "get-http-detail", requestId } satisfies ExtensionMessage) as Promise<HttpDetailData>;
 }
 
+async function fetchLastReplayOrigin(): Promise<string | null> {
+  return chrome.runtime.sendMessage({ kind: "get-replay-last-origin" } satisfies ExtensionMessage) as Promise<string | null>;
+}
+
+async function sendReplay(requestId: string, targetOrigin: string, overrideToken?: string): Promise<ReplayResult> {
+  return chrome.runtime.sendMessage({ kind: "replay-request", requestId, targetOrigin, overrideToken } satisfies ExtensionMessage) as Promise<ReplayResult>;
+}
+
+async function fetchSiteToken(requestId: string): Promise<string | null> {
+  return chrome.runtime.sendMessage({ kind: "get-request-auth-token", requestId } satisfies ExtensionMessage) as Promise<string | null>;
+}
+
 export function HttpDetail({ requestId, onBack }: { requestId: string; onBack: () => void }) {
   const [detail, setDetail] = useState<HttpDetailData | null>(null);
   const [loading, setLoading] = useState(true);
   const [exportState, setExportState] = useState<"idle" | "exporting" | "done">("idle");
+  const [replayOrigin, setReplayOrigin] = useState("");
+  const [replayState, setReplayState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [replayResult, setReplayResult] = useState<ReplayResult | null>(null);
+  const [siteToken, setSiteToken] = useState<string | null>(null);
+  const [useSiteToken, setUseSiteToken] = useState(false);
+
+  useEffect(() => {
+    void fetchLastReplayOrigin().then((origin) => {
+      if (origin) setReplayOrigin(origin);
+    });
+  }, []);
+
+  useEffect(() => {
+    setSiteToken(null);
+    setUseSiteToken(false);
+    void fetchSiteToken(requestId).then(setSiteToken);
+  }, [requestId]);
+
+  // Not cleared on unmount: switching to the Settings tab unmounts this view too (sibling
+  // tabs fully unmount each other), which would wipe the flag right before Settings reads it.
+  useEffect(() => {
+    void chrome.runtime.sendMessage({ kind: "set-site-token-active", active: useSiteToken } satisfies ExtensionMessage);
+  }, [useSiteToken]);
+
+  const runReplay = async () => {
+    const target = replayOrigin.trim();
+    if (!target) return;
+    setReplayState("sending");
+    setReplayResult(null);
+    const result = await sendReplay(requestId, target, useSiteToken && siteToken ? siteToken : undefined);
+    setReplayResult(result);
+    setReplayState(result.ok ? "done" : "error");
+  };
 
   const exportRequest = async () => {
     setExportState("exporting");
@@ -223,29 +276,119 @@ export function HttpDetail({ requestId, onBack }: { requestId: string; onBack: (
             </Button>
           </div>
 
-          <Section title={t.httpDetail.queryParams}>
+          <Section
+            title={t.httpDetail.queryParams}
+            meta={isRecordEmpty(request.queryParams) ? t.httpDetail.none : undefined}
+            collapsible
+            defaultCollapsed={isRecordEmpty(request.queryParams)}
+          >
             <KeyValues data={request.queryParams} />
           </Section>
 
-          <Section title={t.httpDetail.requestHeaders} collapsible defaultCollapsed>
+          <Section
+            title={t.httpDetail.requestHeaders}
+            meta={isRecordEmpty(request.headers) ? t.httpDetail.none : undefined}
+            collapsible
+            defaultCollapsed
+          >
             <KeyValues data={request.headers} />
           </Section>
-          <Section title={t.httpDetail.requestBody}>
+          <Section
+            title={t.httpDetail.requestBody}
+            meta={isBodyEmpty(request.body) ? t.jsonBlock.empty : undefined}
+            collapsible
+            defaultCollapsed={isBodyEmpty(request.body)}
+          >
             <JsonBlock value={request.body} />
           </Section>
 
-          <Section title={t.httpDetail.responseHeaders} meta={response ? undefined : t.httpDetail.pending} collapsible defaultCollapsed>
+          <Section
+            title={t.httpDetail.responseHeaders}
+            meta={response ? (isRecordEmpty(response.headers) ? t.httpDetail.none : undefined) : t.httpDetail.pending}
+            collapsible
+            defaultCollapsed
+          >
             {response ? <KeyValues data={response.headers} /> : (
               <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">{t.httpDetail.waitingResponseBody}</p>
             )}
           </Section>
-          <Section title={t.httpDetail.responseBody}>
+          <Section
+            title={t.httpDetail.responseBody}
+            meta={response && isBodyEmpty(response.body) ? t.jsonBlock.empty : undefined}
+            collapsible
+            defaultCollapsed={!response || isBodyEmpty(response.body)}
+          >
             {response ? (
               <JsonBlock value={response.body} />
             ) : (
               <p className="rounded-lg border border-border bg-background/60 px-3 py-2 text-xs text-muted-foreground">{t.httpDetail.waitingResponseBody}</p>
             )}
           </Section>
+
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card/30 p-3.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t.httpDetail.developersTitle}</span>
+            <div className="flex flex-col gap-2">
+              <span className="text-[13px] font-medium text-foreground">{t.httpDetail.replayTitle}</span>
+              <p className="text-xs leading-relaxed text-muted-foreground">{t.httpDetail.replayDescription}</p>
+              <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/60 p-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={replayOrigin}
+                    onChange={(e) => setReplayOrigin(e.target.value)}
+                    placeholder={t.httpDetail.replayOriginPlaceholder}
+                    className="min-w-0 flex-1 rounded-md border border-border bg-card px-2.5 py-1.5 text-mono text-[12px] text-foreground outline-none focus:border-primary/50"
+                  />
+                  <Button size="sm" onClick={runReplay} disabled={replayState === "sending" || !replayOrigin.trim()} className="shrink-0">
+                    {replayState === "sending" ? t.httpDetail.replaySending : t.httpDetail.replaySend}
+                  </Button>
+                </div>
+                <p className="text-[11px] leading-relaxed text-muted-foreground/70">{t.httpDetail.replayPathHint}</p>
+                {(request.headers.Authorization === "[REDACTED]" || request.headers.authorization === "[REDACTED]") && (
+                  <div className="flex flex-col gap-1">
+                    <label className="flex items-center gap-2 text-[11px] leading-relaxed text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={useSiteToken}
+                        disabled={!siteToken}
+                        onChange={(e) => setUseSiteToken(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-border accent-primary disabled:opacity-40"
+                      />
+                      {t.httpDetail.replayUseSiteToken}
+                    </label>
+                    <p className="text-[11px] leading-relaxed text-muted-foreground/70">
+                      {siteToken ? t.httpDetail.replayUseSiteTokenHint : t.httpDetail.replayMissingTokenHint}
+                    </p>
+                  </div>
+                )}
+                {replayResult && (
+                  <div className="flex flex-col gap-2">
+                    {replayResult.url && <p className="break-all text-mono text-[11px] text-muted-foreground/80">{replayResult.url}</p>}
+                    {replayResult.ok ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <StatusPill tone={statusTone(replayResult.status ?? 0)}>
+                            {replayResult.status || "ERR"} {replayResult.statusText}
+                          </StatusPill>
+                          {replayResult.durationMs !== undefined && (
+                            <span className="text-mono text-[11px] text-muted-foreground/70">
+                              {replayResult.durationMs >= 1000 ? `${(replayResult.durationMs / 1000).toFixed(1)}s` : `${Math.round(replayResult.durationMs)}ms`}
+                            </span>
+                          )}
+                        </div>
+                        <JsonBlock value={replayResult.body} />
+                      </>
+                    ) : (
+                      <p className="text-xs text-danger">
+                        {t.httpDetail.replayError}
+                        {replayResult.error ? `: ${replayResult.error}` : ""}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </>
       )}
     </div>

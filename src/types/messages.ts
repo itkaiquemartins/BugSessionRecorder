@@ -6,6 +6,17 @@ export interface HttpDetail {
   response: HttpResponseRecord | null;
 }
 
+export interface ReplayResult {
+  ok: boolean;
+  url?: string;
+  status?: number;
+  statusText?: string;
+  headers?: Record<string, string>;
+  body?: unknown;
+  durationMs?: number;
+  error?: string;
+}
+
 /**
  * Message contract between content scripts (isolated world), the MAIN-world
  * bridge, and the background service worker. Keep this the single source of
@@ -21,6 +32,13 @@ export type ExtensionMessage =
   | { kind: "get-timeline-for-tab"; tabId: number }
   | { kind: "get-http-detail"; requestId: string }
   | { kind: "export-request"; requestId: string }
+  | { kind: "replay-request"; requestId: string; targetOrigin: string; overrideToken?: string }
+  | { kind: "get-request-auth-token"; requestId: string }
+  | { kind: "set-site-token-active"; active: boolean }
+  | { kind: "get-site-token-active" }
+  | { kind: "get-replay-token" }
+  | { kind: "set-replay-token"; token: string }
+  | { kind: "get-replay-last-origin" }
   | { kind: "get-monitored-sites" }
   | { kind: "set-monitored-sites"; origins: string[] }
   | { kind: "export-session"; sessionId: string }

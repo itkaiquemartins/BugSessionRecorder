@@ -47,6 +47,17 @@ export interface Dictionary {
     exporting: string;
     jsonDownloaded: string;
     none: string;
+    developersTitle: string;
+    replayTitle: string;
+    replayDescription: string;
+    replayOriginPlaceholder: string;
+    replaySend: string;
+    replaySending: string;
+    replayMissingTokenHint: string;
+    replayUseSiteToken: string;
+    replayUseSiteTokenHint: string;
+    replayPathHint: string;
+    replayError: string;
   };
   jsonBlock: { empty: string; copyJson: string };
   copyButton: { copy: string };
@@ -63,6 +74,17 @@ export interface Dictionary {
     emptyDescription: string;
     languageTitle: string;
     languageAuto: string;
+    developersTitle: string;
+    replayTokenTitle: string;
+    replayTokenDescription: string;
+    replayTokenPlaceholder: string;
+    replayTokenSave: string;
+    replayTokenSaved: string;
+    replayTokenClear: string;
+    replayTokenHelpAria: string;
+    replayTokenHelpBody: string;
+    sessionTokenActive: string;
+    sessionTokenActiveHint: string;
   };
   recording: {
     notCapturable: string;
@@ -126,6 +148,17 @@ const pt: Dictionary = {
     exporting: "Exportando...",
     jsonDownloaded: "JSON baixado",
     none: "— nenhum",
+    developersTitle: "Para desenvolvedores",
+    replayTitle: "Repetir em outro ambiente",
+    replayDescription: "Reenvie esta requisição para o seu ambiente local (localhost) e teste uma correção antes de subir para outro ambiente.",
+    replayOriginPlaceholder: "http://localhost:3000",
+    replaySend: "Enviar",
+    replaySending: "Enviando...",
+    replayMissingTokenHint: "Header Authorization estava oculto — configure um token de replay em Configurações para reenviá-lo.",
+    replayUseSiteToken: "Usar token do site atual",
+    replayUseSiteTokenHint: "Reutiliza o token real desta requisição, guardado só durante esta sessão do navegador — nunca é salvo no histórico nem exportado.",
+    replayPathHint: "Só a origem reaproveita a rota original. Cole uma URL com path próprio para mapear uma rota diferente (ex.: sem prefixo de proxy).",
+    replayError: "Falha ao enviar o replay",
   },
   jsonBlock: { empty: "— vazio", copyJson: "Copiar JSON" },
   copyButton: { copy: "Copiar" },
@@ -142,6 +175,19 @@ const pt: Dictionary = {
     emptyDescription: "Adicione o site atual acima para começar.",
     languageTitle: "Idioma",
     languageAuto: "Automático",
+    developersTitle: "Para desenvolvedores",
+    replayTokenTitle: "Token de acesso",
+    replayTokenDescription:
+      "Usado apenas ao repetir manualmente uma requisição para outro ambiente (ex.: localhost). Nunca é salvo no histórico da sessão nem incluído no export. Não use um token de produção.",
+    replayTokenPlaceholder: "Cole o token aqui",
+    replayTokenSave: "Salvar",
+    replayTokenSaved: "Salvo",
+    replayTokenClear: "Limpar token",
+    replayTokenHelpAria: "Ajuda sobre o token",
+    replayTokenHelpBody:
+      "Só é aceito o esquema Bearer. Cole apenas o token puro, sem o prefixo \"Bearer \" — a extensão adiciona isso sozinha ao enviar o header Authorization: Bearer <token>.",
+    sessionTokenActive: "Ativo via sessão",
+    sessionTokenActiveHint: "Uma requisição está usando o token do site atual em vez deste — marcado em \"Usar token do site atual\" na tela de detalhe.",
   },
   recording: {
     notCapturable: "Não foi possível capturar a tela.",
@@ -205,6 +251,17 @@ const en: Dictionary = {
     exporting: "Exporting...",
     jsonDownloaded: "JSON downloaded",
     none: "— none",
+    developersTitle: "For developers",
+    replayTitle: "Replay against another environment",
+    replayDescription: "Resend this request to your local environment (localhost) to test a fix before shipping it elsewhere.",
+    replayOriginPlaceholder: "http://localhost:3000",
+    replaySend: "Send",
+    replaySending: "Sending...",
+    replayMissingTokenHint: "The Authorization header was hidden — set a replay token in Settings to resend it.",
+    replayUseSiteToken: "Use the current site's token",
+    replayUseSiteTokenHint: "Reuses this request's real token, kept only for this browser session — never saved to history or exports.",
+    replayPathHint: "A bare origin reuses the captured route. Paste a URL with its own path to map a different route (e.g. without a proxy prefix).",
+    replayError: "Failed to send the replay",
   },
   jsonBlock: { empty: "— empty", copyJson: "Copy JSON" },
   copyButton: { copy: "Copy" },
@@ -221,6 +278,19 @@ const en: Dictionary = {
     emptyDescription: "Add the current site above to get started.",
     languageTitle: "Language",
     languageAuto: "Automatic",
+    developersTitle: "For developers",
+    replayTokenTitle: "Access token",
+    replayTokenDescription:
+      "Only used when manually replaying a request against another environment (e.g. localhost). Never saved to the session history or included in the export. Don't use a production token.",
+    replayTokenPlaceholder: "Paste the token here",
+    replayTokenSave: "Save",
+    replayTokenSaved: "Saved",
+    replayTokenClear: "Clear token",
+    replayTokenHelpAria: "Token help",
+    replayTokenHelpBody:
+      "Only the Bearer scheme is supported. Paste just the raw token, without the \"Bearer \" prefix — the extension adds that automatically when sending the Authorization: Bearer <token> header.",
+    sessionTokenActive: "Active via session",
+    sessionTokenActiveHint: "A request is using the current site's token instead of this one — checked under \"Use the current site's token\" on the detail screen.",
   },
   recording: {
     notCapturable: "Couldn't capture the screen.",
