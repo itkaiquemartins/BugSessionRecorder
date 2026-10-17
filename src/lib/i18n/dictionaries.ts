@@ -3,6 +3,14 @@ export interface Dictionary {
     session: string;
     settings: string;
   };
+  requests: {
+    filtersButton: string;
+    statusLabel: string;
+    sortLabel: string;
+    reset: string;
+    sort: { oldest: string; recent: string; slowest: string; status: string };
+    groups: { failed: string; pending: string };
+  };
   session: {
     monitoring: string;
     recording: string;
@@ -17,6 +25,10 @@ export interface Dictionary {
     screenshotAria: string;
     recordAria: string;
     pauseAria: string;
+    screenshotLabel: string;
+    screenshotDone: string;
+    recordLabel: string;
+    stopLabel: string;
     filters: { requests: string; errors: string; actions: string; console: string };
     timelineLabel: string;
     clear: string;
@@ -36,30 +48,59 @@ export interface Dictionary {
     detailsUnavailable: string;
     waitingResponse: string;
     copyUrl: string;
-    queryParams: string;
-    requestHeaders: string;
-    requestBody: string;
-    responseHeaders: string;
-    responseBody: string;
-    pending: string;
+    request: string;
+    response: string;
+    tabBody: string;
+    tabHeaders: string;
+    tabQuery: string;
     waitingResponseBody: string;
     shareRequest: string;
     exporting: string;
     jsonDownloaded: string;
     none: string;
-    developersTitle: string;
-    replayTitle: string;
-    replayDescription: string;
-    replayOriginPlaceholder: string;
-    replaySend: string;
-    replaySending: string;
+    replayRunIn: string;
+    replayAddPlaceholder: string;
+    replayAddRun: string;
+    replayAddAria: string;
+    replayCancelAdd: string;
+    replayInvalid: string;
+    replayRunAria: (host: string) => string;
+    replayRemoveAria: (host: string) => string;
+    replayResultFrom: (host: string) => string;
+    replayOriginalStatus: (status: string) => string;
+    replayCloseResult: string;
     replayMissingTokenHint: string;
     replayUseSiteToken: string;
     replayUseSiteTokenHint: string;
-    replayPathHint: string;
     replayError: string;
   };
   jsonBlock: { empty: string; copyJson: string };
+  header: {
+    monitorThisSite: string;
+    monitored: string;
+    notMonitored: string;
+    unsupported: string;
+    openSettings: string;
+    settingsTitle: string;
+    backToSession: string;
+  };
+  hidden: {
+    badge: (count: number) => string;
+    title: string;
+    description: string;
+    showInTimeline: string;
+    hideAria: (path: string) => string;
+    hideAction: string;
+    hideShort: string;
+    hiddenTag: string;
+    unhide: string;
+    unhideAria: (rule: string) => string;
+    empty: string;
+    addPlaceholder: string;
+    add: string;
+    addHint: string;
+    invalidRule: string;
+  };
   copyButton: { copy: string };
   settings: {
     title: string;
@@ -90,6 +131,12 @@ export interface Dictionary {
     notCapturable: string;
     startFailed: string;
     interrupted: string;
+    micUnavailable: string;
+    micOnAria: string;
+    micLabel: string;
+    audioHint: string;
+    startButton: string;
+    cancelButton: string;
   };
   domEvents: {
     clickLabel: (label: string) => string;
@@ -104,20 +151,32 @@ export interface Dictionary {
 
 const pt: Dictionary = {
   tabs: { session: "Sessão", settings: "Configurações" },
+  requests: {
+    filtersButton: "Filtros",
+    statusLabel: "Status",
+    sortLabel: "Ordenar por",
+    reset: "Redefinir",
+    sort: { oldest: "Mais antigas", recent: "Mais recentes", slowest: "Mais lentas", status: "Status" },
+    groups: { failed: "Falhas", pending: "Pendentes" },
+  },
   session: {
-    monitoring: "Monitorando sessão",
+    monitoring: "Monitorando",
     recording: "Gravando",
     notMonitoredTitle: "Este site não está monitorado",
-    notMonitoredDescription: "Adicione este site em Configurações para gravar a sessão automaticamente.",
+    notMonitoredDescription: "Ative “Monitorar este site” no topo para gravar a sessão automaticamente.",
     mainWorldWarning: "Captura de rede/console indisponível nesta página.",
     reloadNeeded: "A captura começa no carregamento da página. Recarregue para iniciar a gravação.",
     reloadButton: "Recarregar página",
     stats: { events: "eventos", requests: "requests", errors: "erros" },
-    shareTimeline: "Compartilhar Timeline",
+    shareTimeline: "Compartilhar",
     exporting: "Exportando...",
     screenshotAria: "Tirar screenshot da página",
     recordAria: "Gravar tela",
     pauseAria: "Pausar e salvar gravação",
+    screenshotLabel: "Screenshot",
+    screenshotDone: "Salvo",
+    recordLabel: "Gravar tela",
+    stopLabel: "Parar",
     filters: { requests: "Requests", errors: "Erros", actions: "Ações", console: "Console" },
     timelineLabel: "Timeline",
     clear: "Limpar",
@@ -133,34 +192,63 @@ const pt: Dictionary = {
     emptyFilteredDescription: "Tente outro filtro ou combine com a busca.",
   },
   httpDetail: {
-    back: "Voltar para a timeline",
+    back: "Voltar",
     detailsUnavailable: "Detalhes não disponíveis para esta requisição.",
     waitingResponse: "aguardando resposta",
     copyUrl: "Copiar URL",
-    queryParams: "Query params",
-    requestHeaders: "Request headers",
-    requestBody: "Request body",
-    responseHeaders: "Response headers",
-    responseBody: "Response body",
-    pending: "pendente",
+    request: "Requisição",
+    response: "Resposta",
+    tabBody: "Body",
+    tabHeaders: "Headers",
+    tabQuery: "Query",
     waitingResponseBody: "Aguardando resposta…",
-    shareRequest: "Compartilhar requisição (JSON)",
+    shareRequest: "JSON",
     exporting: "Exportando...",
     jsonDownloaded: "JSON baixado",
     none: "— nenhum",
-    developersTitle: "Para desenvolvedores",
-    replayTitle: "Repetir em outro ambiente",
-    replayDescription: "Reenvie esta requisição para o seu ambiente local (localhost) e teste uma correção antes de subir para outro ambiente.",
-    replayOriginPlaceholder: "http://localhost:3000",
-    replaySend: "Enviar",
-    replaySending: "Enviando...",
-    replayMissingTokenHint: "Header Authorization estava oculto — configure um token de replay em Configurações para reenviá-lo.",
-    replayUseSiteToken: "Usar token do site atual",
-    replayUseSiteTokenHint: "Reutiliza o token real desta requisição, guardado só durante esta sessão do navegador — nunca é salvo no histórico nem exportado.",
-    replayPathHint: "Só a origem reaproveita a rota original. Cole uma URL com path próprio para mapear uma rota diferente (ex.: sem prefixo de proxy).",
-    replayError: "Falha ao enviar o replay",
+    replayRunIn: "Executar em",
+    replayAddPlaceholder: "localhost:3000 ou hml.exemplo.com",
+    replayAddRun: "Executar",
+    replayAddAria: "Adicionar ambiente",
+    replayCancelAdd: "Cancelar",
+    replayInvalid: "Informe um endereço válido, como localhost:3000.",
+    replayRunAria: (host) => `Executar esta requisição em ${host}`,
+    replayRemoveAria: (host) => `Remover ${host}`,
+    replayResultFrom: (host) => `Resposta de ${host}`,
+    replayOriginalStatus: (status) => `original: ${status}`,
+    replayCloseResult: "Fechar resposta",
+    replayMissingTokenHint: "O header Authorization estava oculto. Configure um token em Ajustes para reenviá-lo.",
+    replayUseSiteToken: "Usar token do site",
+    replayUseSiteTokenHint: "Reutiliza o token real desta requisição, guardado só durante esta sessão do navegador. Nunca é salvo nem exportado.",
+    replayError: "Falha ao enviar",
   },
   jsonBlock: { empty: "— vazio", copyJson: "Copiar JSON" },
+  header: {
+    monitorThisSite: "Monitorar este site",
+    monitored: "Monitorado",
+    notMonitored: "Não monitorado",
+    unsupported: "Página não suportada",
+    openSettings: "Abrir ajustes",
+    settingsTitle: "Ajustes",
+    backToSession: "Voltar para a sessão",
+  },
+  hidden: {
+    badge: (count) => (count === 1 ? "1 oculta" : `${count} ocultas`),
+    title: "Requisições ocultas",
+    description: "Não aparecem na timeline, mas continuam gravadas e entram na exportação.",
+    showInTimeline: "Mostrar na timeline",
+    hideAria: (path) => `Ocultar ${path}`,
+    hideAction: "Ocultar esta rota",
+    hideShort: "Ocultar",
+    hiddenTag: "oculta",
+    unhide: "Reexibir",
+    unhideAria: (rule) => `Reexibir ${rule}`,
+    empty: "Nenhuma requisição oculta.",
+    addPlaceholder: "/collect ou /api/track*",
+    add: "Ocultar",
+    addHint: "Use * no fim para ocultar tudo que começa com o caminho. Vale para qualquer método e site.",
+    invalidRule: "Informe um caminho, como /collect.",
+  },
   copyButton: { copy: "Copiar" },
   settings: {
     title: "Sites monitorados",
@@ -172,7 +260,7 @@ const pt: Dictionary = {
     currentBadge: "atual",
     removeAria: (origin) => `Remover ${origin}`,
     emptyTitle: "Nenhum site monitorado",
-    emptyDescription: "Adicione o site atual acima para começar.",
+    emptyDescription: "Volte à sessão e ative “Monitorar este site” para começar.",
     languageTitle: "Idioma",
     languageAuto: "Automático",
     developersTitle: "Para desenvolvedores",
@@ -193,6 +281,12 @@ const pt: Dictionary = {
     notCapturable: "Não foi possível capturar a tela.",
     startFailed: "Não foi possível iniciar a gravação.",
     interrupted: "A gravação foi interrompida por um erro.",
+    micUnavailable: "Não foi possível usar o microfone, então a gravação segue sem a sua voz. Libere o acesso ao microfone para esta extensão no Chrome.",
+    micOnAria: "Microfone gravando",
+    micLabel: "Gravar microfone",
+    audioHint: "Para incluir o som da aba, marque “Compartilhar áudio da aba” na tela seguinte.",
+    startButton: "Iniciar",
+    cancelButton: "Cancelar",
   },
   domEvents: {
     clickLabel: (label) => `Clique "${label}"`,
@@ -207,20 +301,32 @@ const pt: Dictionary = {
 
 const en: Dictionary = {
   tabs: { session: "Session", settings: "Settings" },
+  requests: {
+    filtersButton: "Filters",
+    statusLabel: "Status",
+    sortLabel: "Sort by",
+    reset: "Reset",
+    sort: { oldest: "Oldest", recent: "Most recent", slowest: "Slowest", status: "Status" },
+    groups: { failed: "Failed", pending: "Pending" },
+  },
   session: {
-    monitoring: "Monitoring session",
+    monitoring: "Monitoring",
     recording: "Recording",
     notMonitoredTitle: "This site isn't monitored",
-    notMonitoredDescription: "Add this site in Settings to record the session automatically.",
+    notMonitoredDescription: "Turn on “Monitor this site” at the top to record the session automatically.",
     mainWorldWarning: "Network/console capture unavailable on this page.",
     reloadNeeded: "Capture starts on page load. Reload to start recording.",
     reloadButton: "Reload page",
     stats: { events: "events", requests: "requests", errors: "errors" },
-    shareTimeline: "Share Timeline",
+    shareTimeline: "Share",
     exporting: "Exporting...",
     screenshotAria: "Take a screenshot of the page",
     recordAria: "Record screen",
     pauseAria: "Pause and save recording",
+    screenshotLabel: "Screenshot",
+    screenshotDone: "Saved",
+    recordLabel: "Record screen",
+    stopLabel: "Stop",
     filters: { requests: "Requests", errors: "Errors", actions: "Actions", console: "Console" },
     timelineLabel: "Timeline",
     clear: "Clear",
@@ -236,34 +342,63 @@ const en: Dictionary = {
     emptyFilteredDescription: "Try another filter or combine it with search.",
   },
   httpDetail: {
-    back: "Back to timeline",
+    back: "Back",
     detailsUnavailable: "Details unavailable for this request.",
     waitingResponse: "waiting for response",
     copyUrl: "Copy URL",
-    queryParams: "Query params",
-    requestHeaders: "Request headers",
-    requestBody: "Request body",
-    responseHeaders: "Response headers",
-    responseBody: "Response body",
-    pending: "pending",
+    request: "Request",
+    response: "Response",
+    tabBody: "Body",
+    tabHeaders: "Headers",
+    tabQuery: "Query",
     waitingResponseBody: "Waiting for response…",
-    shareRequest: "Share request (JSON)",
+    shareRequest: "JSON",
     exporting: "Exporting...",
     jsonDownloaded: "JSON downloaded",
     none: "— none",
-    developersTitle: "For developers",
-    replayTitle: "Replay against another environment",
-    replayDescription: "Resend this request to your local environment (localhost) to test a fix before shipping it elsewhere.",
-    replayOriginPlaceholder: "http://localhost:3000",
-    replaySend: "Send",
-    replaySending: "Sending...",
-    replayMissingTokenHint: "The Authorization header was hidden — set a replay token in Settings to resend it.",
-    replayUseSiteToken: "Use the current site's token",
-    replayUseSiteTokenHint: "Reuses this request's real token, kept only for this browser session — never saved to history or exports.",
-    replayPathHint: "A bare origin reuses the captured route. Paste a URL with its own path to map a different route (e.g. without a proxy prefix).",
-    replayError: "Failed to send the replay",
+    replayRunIn: "Run on",
+    replayAddPlaceholder: "localhost:3000 or staging.example.com",
+    replayAddRun: "Run",
+    replayAddAria: "Add environment",
+    replayCancelAdd: "Cancel",
+    replayInvalid: "Enter a valid address, like localhost:3000.",
+    replayRunAria: (host) => `Run this request on ${host}`,
+    replayRemoveAria: (host) => `Remove ${host}`,
+    replayResultFrom: (host) => `Response from ${host}`,
+    replayOriginalStatus: (status) => `original: ${status}`,
+    replayCloseResult: "Close response",
+    replayMissingTokenHint: "The Authorization header was hidden. Set a token in Settings to resend it.",
+    replayUseSiteToken: "Use the site's token",
+    replayUseSiteTokenHint: "Reuses this request's real token, kept only for this browser session. It is never saved or exported.",
+    replayError: "Failed to send",
   },
   jsonBlock: { empty: "— empty", copyJson: "Copy JSON" },
+  header: {
+    monitorThisSite: "Monitor this site",
+    monitored: "Monitored",
+    notMonitored: "Not monitored",
+    unsupported: "Unsupported page",
+    openSettings: "Open settings",
+    settingsTitle: "Settings",
+    backToSession: "Back to session",
+  },
+  hidden: {
+    badge: (count) => `${count} hidden`,
+    title: "Hidden requests",
+    description: "They don't show in the timeline, but are still recorded and included in exports.",
+    showInTimeline: "Show in timeline",
+    hideAria: (path) => `Hide ${path}`,
+    hideAction: "Hide this route",
+    hideShort: "Hide",
+    hiddenTag: "hidden",
+    unhide: "Unhide",
+    unhideAria: (rule) => `Unhide ${rule}`,
+    empty: "No hidden requests.",
+    addPlaceholder: "/collect or /api/track*",
+    add: "Hide",
+    addHint: "Add * at the end to hide everything starting with the path. Applies to any method and site.",
+    invalidRule: "Enter a path, like /collect.",
+  },
   copyButton: { copy: "Copy" },
   settings: {
     title: "Monitored sites",
@@ -275,7 +410,7 @@ const en: Dictionary = {
     currentBadge: "current",
     removeAria: (origin) => `Remove ${origin}`,
     emptyTitle: "No monitored sites",
-    emptyDescription: "Add the current site above to get started.",
+    emptyDescription: "Go back to the session and turn on “Monitor this site” to get started.",
     languageTitle: "Language",
     languageAuto: "Automatic",
     developersTitle: "For developers",
@@ -296,6 +431,12 @@ const en: Dictionary = {
     notCapturable: "Couldn't capture the screen.",
     startFailed: "Couldn't start the recording.",
     interrupted: "The recording was interrupted by an error.",
+    micUnavailable: "Couldn't use the microphone, so the recording continues without your voice. Allow microphone access for this extension in Chrome.",
+    micOnAria: "Microphone recording",
+    micLabel: "Record microphone",
+    audioHint: "To include the tab's sound, tick “Share tab audio” on the next screen.",
+    startButton: "Start",
+    cancelButton: "Cancel",
   },
   domEvents: {
     clickLabel: (label) => `Clicked "${label}"`,

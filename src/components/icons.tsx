@@ -13,7 +13,9 @@ export {
   ArrowLeftRight as SwapIcon,
   OctagonAlert as AlertOctagonIcon,
   TriangleAlert as AlertTriangleIcon,
-  Share2 as ShareIcon,
+  Download as DownloadIcon,
+  Play as PlayIcon,
+  Mic as MicIcon,
   Clock as ClockIcon,
   RefreshCw as RefreshIcon,
   Activity as ActivityIcon,
@@ -34,6 +36,10 @@ export {
   Video as VideoIcon,
   Pause as PauseIcon,
   HelpCircle as HelpCircleIcon,
+  Eye as EyeIcon,
+  EyeOff as EyeOffIcon,
+  Settings as SettingsIcon,
+  SlidersHorizontal as FiltersIcon,
 } from "lucide-react";
 
 /** SendHorizontal's ink is visually left-heavy; a shifted viewBox recenters it optically. */

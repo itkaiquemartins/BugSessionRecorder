@@ -1,13 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ComponentType, SVGProps } from "react";
 import { useSession } from "@/hooks/useSession";
 import { useScreenRecording } from "@/hooks/useScreenRecording";
+import { useRecordingSettings } from "@/hooks/useRecordingSettings";
+import { Switch } from "@/components/ui/switch";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
+import { useHiddenRequests } from "@/hooks/useHiddenRequests";
+import { HiddenRequestsPanel } from "@/components/HiddenRequestsControls";
 import { TimelineList } from "@/components/Timeline/TimelineList";
+import { DEFAULT_SORT, TimelineToolbar, categoryChipLabel, errorsChipLabel, statusGroupLabel } from "@/components/Timeline/TimelineToolbar";
 import { HttpDetail } from "@/components/Timeline/HttpDetail";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { SessionViewSkeleton } from "@/components/Skeleton";
+import { countByGroup, isRequestRow } from "@/services/RequestListService";
+import type { RequestSort, StatusGroup } from "@/services/RequestListService";
+import { FILTER_CATEGORIES, countCategories, countErrors, filterTimeline, sortTimeline } from "@/services/TimelineFilterService";
+import type { FilterCategory } from "@/services/TimelineFilterService";
 import { formatDuration, cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 import type { TimelineEvent } from "@/types/timeline-event";
@@ -15,10 +24,8 @@ import {
   ActivityIcon,
   SwapIcon,
   AlertOctagonIcon,
-  PointerIcon,
-  ConsoleIcon,
   ClockIcon,
-  ShareIcon,
+  DownloadIcon,
   CameraIcon,
   VideoIcon,
   PauseIcon,
@@ -26,90 +33,8 @@ import {
   RefreshIcon,
   BugOctIcon,
   SearchIcon,
-  XIcon,
-  TrashIcon,
+  MicIcon,
 } from "@/components/icons";
-
-function isErrorEvent(event: TimelineEvent): boolean {
-  if (event.type === "console-error") return true;
-  if (event.type === "http" && event.http) {
-    const { status } = event.http;
-    return status !== null && (status === 0 || status >= 400);
-  }
-  return false;
-}
-
-type FilterCategory = "requests" | "erros" | "acoes" | "console";
-
-/** An event can belong to more than one category (e.g. a failed request is both "requests" and "erros"). */
-function eventCategories(event: TimelineEvent): FilterCategory[] {
-  if (event.type === "http") return isErrorEvent(event) ? ["requests", "erros"] : ["requests"];
-  if (event.type === "console-error") return ["console", "erros"];
-  if (event.type === "console-warn") return ["console"];
-  if (event.type === "click" || event.type === "submit" || event.type === "navigation" || event.type === "route-change") return ["acoes"];
-  return [];
-}
-
-type FilterDef = { key: FilterCategory; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> };
-
-/** Recomputed per render (not a module-level constant) so labels stay live when the language changes. */
-function getFilterDefs(): FilterDef[] {
-  return [
-    { key: "requests", label: t.session.filters.requests, icon: SwapIcon },
-    { key: "erros", label: t.session.filters.errors, icon: AlertOctagonIcon },
-    { key: "acoes", label: t.session.filters.actions, icon: PointerIcon },
-    { key: "console", label: t.session.filters.console, icon: ConsoleIcon },
-  ];
-}
-
-const FILTER_TONE: Record<FilterCategory, string> = {
-  requests: "border-primary/40 bg-primary/12 text-primary",
-  erros: "border-danger/40 bg-danger/12 text-danger",
-  acoes: "border-border-strong bg-muted text-foreground",
-  console: "border-warning/40 bg-warning/12 text-warning",
-};
-
-function FilterChip({
-  active,
-  tone,
-  icon: Icon,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  tone: FilterCategory;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
-        active ? FILTER_TONE[tone] : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground",
-      )}
-    >
-      <Icon className="h-3 w-3" />
-      {label}
-    </button>
-  );
-}
-
-/** Matches free-text search against the visible parts of an event (route, method, message). */
-function matchesQuery(event: TimelineEvent, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  if (event.summary.toLowerCase().includes(needle)) return true;
-  if (event.http) {
-    const { method, path, url } = event.http;
-    if (method.toLowerCase().includes(needle) || path.toLowerCase().includes(needle) || url.toLowerCase().includes(needle)) {
-      return true;
-    }
-  }
-  return false;
-}
 
 function useElapsed(startedAt: number | null): string {
   const [, tick] = useState(0);
@@ -121,8 +46,8 @@ function useElapsed(startedAt: number | null): string {
   return formatDuration(Date.now() - startedAt);
 }
 
-/** Purely informational — filtering now happens via the filter chips below, not by clicking a stat. */
-function StatCard({
+/** Purely informational — filtering happens via the chips below, not by clicking a counter. */
+function Counter({
   icon: Icon,
   value,
   label,
@@ -133,32 +58,48 @@ function StatCard({
   label: string;
   accent?: boolean;
 }) {
+  const danger = accent && value > 0;
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-border bg-card/60 p-2.5 text-left">
-      <Icon className={cn("h-4 w-4 shrink-0", accent && value > 0 ? "text-danger" : "text-muted-foreground")} />
-      <div className="min-w-0 leading-tight">
-        <div className={cn("text-base font-semibold leading-none tabular-nums", accent && value > 0 ? "text-danger" : "text-foreground")}>
-          {value}
-        </div>
-        <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{label}</div>
-      </div>
-    </div>
+    <span
+      title={`${value} ${label}`}
+      aria-label={`${value} ${label}`}
+      className={cn("flex items-center gap-1 text-xs font-medium tabular-nums", danger ? "text-danger" : "text-muted-foreground")}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {value}
+    </span>
   );
+}
+
+function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
+  const next = new Set(set);
+  if (next.has(value)) next.delete(value);
+  else next.add(value);
+  return next;
 }
 
 export function SessionView() {
   const { tab, summary, timeline, loading, exporting, exportSession, captureScreenshot, clearSession } = useSession();
   const elapsed = useElapsed(summary?.startedAt ?? null);
-  const filterDefs = getFilterDefs();
   const [detailRequestId, setDetailRequestId] = useState<string | null>(null);
-  const [activeFilters, setActiveFilters] = useState<Set<FilterCategory>>(new Set());
+  // Requests are what people open the panel for, so only they show until other chips are turned on.
+  const [activeCategories, setActiveCategories] = useState<Set<FilterCategory>>(() => new Set<FilterCategory>(["requests"]));
+  const [onlyErrors, setOnlyErrors] = useState(false);
+  const [activeGroups, setActiveGroups] = useState<Set<StatusGroup>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
+  const [sort, setSort] = useState<RequestSort>(DEFAULT_SORT);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [recordPanelOpen, setRecordPanelOpen] = useState(false);
+  const { microphone, setMicrophone } = useRecordingSettings();
+  const { rules: hiddenRules, isHidden, addRule: hideRoute, removeRule: unhideRoute } = useHiddenRequests();
+  const [hiddenPanelOpen, setHiddenPanelOpen] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
   const [screenshotState, setScreenshotState] = useState<"idle" | "capturing" | "done">("idle");
   const {
     recording: recordingScreen,
     elapsedMs: recordingElapsedMs,
     error: recordingError,
+    microphoneOn,
     start: startRecording,
     stop: stopRecording,
   } = useScreenRecording();
@@ -182,25 +123,25 @@ export function SessionView() {
     void clearSession();
   };
 
-  const toggleFilter = (key: FilterCategory) => {
-    setActiveFilters((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
+  const isHiddenEvent = useCallback((e: TimelineEvent) => isRequestRow(e) && isHidden(e.http.path), [isHidden]);
+  const hiddenEventCount = useMemo(() => timeline.filter(isHiddenEvent).length, [timeline, isHiddenEvent]);
 
-  const visibleEvents = useMemo(() => {
-    let events = timeline;
-    if (activeFilters.size > 0) {
-      events = events.filter((e) => eventCategories(e).some((c) => activeFilters.has(c)));
-    }
-    if (searchQuery.trim()) events = events.filter((e) => matchesQuery(e, searchQuery));
-    return events;
-  }, [timeline, activeFilters, searchQuery]);
+  const baseEvents = useMemo(() => (showHidden ? timeline : timeline.filter((e) => !isHiddenEvent(e))), [timeline, showHidden, isHiddenEvent]);
+  const categoryCounts = useMemo(() => countCategories(baseEvents), [baseEvents]);
+  const errorCount = useMemo(() => countErrors(baseEvents), [baseEvents]);
+  const groupCounts = useMemo(() => countByGroup(baseEvents.filter(isRequestRow)), [baseEvents]);
 
-  const { containerRef: timelineRef, onScroll: onTimelineScroll } = useStickToBottom(visibleEvents.length);
+  const visibleEvents = useMemo(
+    () =>
+      sortTimeline(
+        filterTimeline(baseEvents, { categories: activeCategories, onlyErrors, statusGroups: activeGroups, query: searchQuery }),
+        sort,
+      ),
+    [baseEvents, activeCategories, onlyErrors, activeGroups, searchQuery, sort],
+  );
+
+  // Following new events only makes sense when the newest ones land at the bottom.
+  const { containerRef: listRef, onScroll: onListScroll } = useStickToBottom(visibleEvents.length, sort === "oldest");
 
   const reloadTab = () => {
     if (tab?.id !== undefined) chrome.tabs.reload(tab.id);
@@ -220,182 +161,199 @@ export function SessionView() {
     );
   }
 
+  const activeLabels = [
+    ...FILTER_CATEGORIES.filter((c) => activeCategories.has(c)).map(categoryChipLabel),
+    ...(onlyErrors ? [errorsChipLabel()] : []),
+    ...[...activeGroups].map(statusGroupLabel),
+  ];
+  const filtering = activeLabels.length > 0;
+
   return (
-    <div className="flex flex-col gap-4 px-4 py-5">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span
-              className={cn(
-                "absolute inline-flex h-full w-full animate-ping rounded-full opacity-70",
-                recordingScreen ? "bg-danger" : "bg-success",
-              )}
-            />
-            <span className={cn("relative inline-flex h-2 w-2 rounded-full", recordingScreen ? "bg-danger" : "bg-success")} />
-          </span>
-          <span className={cn("text-sm font-semibold", recordingScreen ? "text-danger" : "text-foreground")}>
-            {recordingScreen ? t.session.recording : t.session.monitoring}
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-2.5 py-1">
-          <ClockIcon className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-mono text-xs tabular-nums text-foreground">
-            {recordingScreen ? formatDuration(recordingElapsedMs) : elapsed}
-          </span>
-        </div>
-      </div>
-
-      {!summary.mainWorldReady && (
-        <div className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning">{t.session.mainWorldWarning}</div>
-      )}
-
-      {!summary.contentScriptAttached && summary.eventCount === 0 && (
-        <div className="flex flex-col gap-2.5 rounded-xl border border-warning/25 bg-warning/[0.06] px-3.5 py-3">
-          <p className="text-xs leading-relaxed text-foreground/90">{t.session.reloadNeeded}</p>
-          <Button size="sm" variant="outline" onClick={reloadTab}>
-            <RefreshIcon className="h-3.5 w-3.5" />
-            {t.session.reloadButton}
-          </Button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-3 gap-2.5">
-        <StatCard icon={ActivityIcon} value={summary.eventCount} label={t.session.stats.events} />
-        <StatCard icon={SwapIcon} value={summary.requestCount} label={t.session.stats.requests} />
-        <StatCard icon={AlertOctagonIcon} value={summary.errorCount} label={t.session.stats.errors} accent />
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Button onClick={exportSession} disabled={exporting || summary.eventCount === 0} size="sm" className="flex-1 shadow-lg shadow-primary/20">
-          {exporting ? (
-            t.session.exporting
-          ) : (
-            <>
-              <ShareIcon className="h-3.5 w-3.5" />
-              {t.session.shareTimeline}
-            </>
-          )}
-        </Button>
-        <Button
-          type="button"
-          variant={screenshotState === "done" ? "default" : "outline"}
-          size="icon"
-          onClick={handleCaptureScreenshot}
-          disabled={screenshotState === "capturing"}
-          aria-label={t.session.screenshotAria}
-        >
-          {screenshotState === "done" ? <CheckIcon className="h-4 w-4" /> : <CameraIcon className="h-4 w-4" />}
-        </Button>
-        <Button
-          type="button"
-          variant={recordingScreen ? "destructive" : "outline"}
-          size="icon"
-          onClick={recordingScreen ? stopRecording : startRecording}
-          aria-label={recordingScreen ? t.session.pauseAria : t.session.recordAria}
-        >
-          {recordingScreen ? <PauseIcon className="h-4 w-4" /> : <VideoIcon className="h-4 w-4" />}
-        </Button>
-      </div>
-
-      {recordingError && (
-        <div className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">{recordingError}</div>
-      )}
-
-      <div className="flex flex-wrap gap-1.5">
-        {filterDefs.map((def) => (
-          <FilterChip
-            key={def.key}
-            tone={def.key}
-            icon={def.icon}
-            label={def.label}
-            active={activeFilters.has(def.key)}
-            onClick={() => toggleFilter(def.key)}
-          />
-        ))}
-      </div>
-
-      <div className="rounded-xl border border-border bg-card/40">
-        <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t.session.timelineLabel}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleClearClick}
-              disabled={summary.eventCount === 0}
-              aria-label={t.session.clearAria}
-              className={cn(
-                "flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-30",
-                confirmingClear
-                  ? "border-danger/40 bg-danger/15 text-danger"
-                  : "border-border text-muted-foreground hover:border-danger/30 hover:bg-danger/10 hover:text-danger",
-              )}
-            >
-              <TrashIcon className="h-3 w-3" />
-              {confirmingClear ? t.session.confirmClear : t.session.clear}
-            </button>
-          </div>
-        </div>
-
-        <div className="border-b border-border px-3.5 py-2.5">
-          <div className="relative">
-            <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t.session.searchPlaceholder}
-              className="w-full rounded-lg border border-border bg-background/60 py-1.5 pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground/60 outline-none transition-colors focus:border-primary/50"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                aria-label={t.session.clearSearchAria}
-                className="absolute right-2 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <XIcon className="h-3.5 w-3.5" />
-              </button>
+    <div className="flex h-full min-h-[480px] flex-col">
+      <div className="flex shrink-0 flex-col gap-3 px-4 pb-3 pt-4">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span
+                className={cn(
+                  "absolute inline-flex h-full w-full animate-ping rounded-full opacity-70",
+                  recordingScreen ? "bg-danger" : "bg-success",
+                )}
+              />
+              <span className={cn("relative inline-flex h-2 w-2 rounded-full", recordingScreen ? "bg-danger" : "bg-success")} />
+            </span>
+            <span className={cn("truncate text-sm font-semibold", recordingScreen ? "text-danger" : "text-foreground")}>
+              {recordingScreen ? t.session.recording : t.session.monitoring}
+            </span>
+            <span className="flex shrink-0 items-center gap-1 text-mono text-[11px] tabular-nums text-muted-foreground">
+              <ClockIcon className="h-3 w-3" />
+              {recordingScreen ? formatDuration(recordingElapsedMs) : elapsed}
+            </span>
+            {recordingScreen && microphoneOn && (
+              <MicIcon className="h-3.5 w-3.5 shrink-0 text-danger" aria-label={t.recording.micOnAria} role="img" />
             )}
           </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <Counter icon={ActivityIcon} value={summary.eventCount} label={t.session.stats.events} />
+            <Counter icon={SwapIcon} value={summary.requestCount} label={t.session.stats.requests} />
+            <Counter icon={AlertOctagonIcon} value={summary.errorCount} label={t.session.stats.errors} accent />
+          </div>
         </div>
 
-        <div
-          ref={timelineRef}
-          onScroll={onTimelineScroll}
-          className="max-h-[calc(100vh-410px)] min-h-[120px] overflow-y-auto px-3.5 py-3"
-        >
-          {visibleEvents.length === 0 ? (
+        {!summary.mainWorldReady && (
+          <div className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning">{t.session.mainWorldWarning}</div>
+        )}
+
+        {!summary.contentScriptAttached && summary.eventCount === 0 && (
+          <div className="flex flex-col gap-2.5 rounded-xl border border-warning/25 bg-warning/[0.06] px-3.5 py-3">
+            <p className="text-xs leading-relaxed text-foreground/90">{t.session.reloadNeeded}</p>
+            <Button size="sm" variant="outline" onClick={reloadTab}>
+              <RefreshIcon className="h-3.5 w-3.5" />
+              {t.session.reloadButton}
+            </Button>
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5">
+          <Button
+            onClick={exportSession}
+            disabled={exporting || summary.eventCount === 0}
+            className="min-w-0 flex-1 gap-1.5 rounded-full px-3 shadow-lg shadow-primary/20"
+          >
+            {exporting ? (
+              t.session.exporting
+            ) : (
+              <>
+                <DownloadIcon className="h-4 w-4" />
+                <span className="truncate">{t.session.shareTimeline}</span>
+              </>
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleCaptureScreenshot}
+            disabled={screenshotState === "capturing"}
+            aria-label={t.session.screenshotAria}
+            title={t.session.screenshotAria}
+            className={cn("shrink-0 gap-1.5 rounded-full px-2.5 text-xs", screenshotState === "done" && "border-success/40 text-success")}
+          >
+            {screenshotState === "done" ? <CheckIcon className="h-4 w-4" /> : <CameraIcon className="h-4 w-4" />}
+            {screenshotState === "done" ? t.session.screenshotDone : t.session.screenshotLabel}
+          </Button>
+          <Button
+            type="button"
+            variant={recordingScreen ? "destructive" : "outline"}
+            onClick={recordingScreen ? stopRecording : () => setRecordPanelOpen((open) => !open)}
+            aria-expanded={recordingScreen ? undefined : recordPanelOpen}
+            aria-label={recordingScreen ? t.session.pauseAria : t.session.recordAria}
+            title={recordingScreen ? t.session.pauseAria : t.session.recordAria}
+            className="shrink-0 gap-1.5 rounded-full px-2.5 text-xs"
+          >
+            {recordingScreen ? <PauseIcon className="h-4 w-4" /> : <VideoIcon className="h-4 w-4" />}
+            {recordingScreen ? t.session.stopLabel : t.session.recordLabel}
+          </Button>
+        </div>
+
+        {recordPanelOpen && !recordingScreen && (
+          <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card/60 p-3 animate-fade-in">
+            <div className="flex items-center justify-between gap-3">
+              <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                <MicIcon className="h-4 w-4 text-muted-foreground" />
+                {t.recording.micLabel}
+                <Switch checked={microphone} onCheckedChange={(enabled) => void setMicrophone(enabled)} aria-label={t.recording.micLabel} />
+              </label>
+              <div className="flex items-center gap-1.5">
+                <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setRecordPanelOpen(false)}>
+                  {t.recording.cancelButton}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => {
+                    setRecordPanelOpen(false);
+                    void startRecording({ microphone });
+                  }}
+                >
+                  <VideoIcon className="h-3.5 w-3.5" />
+                  {t.recording.startButton}
+                </Button>
+              </div>
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground/80">{t.recording.audioHint}</p>
+          </div>
+        )}
+
+        {recordingError && (
+          <div className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">{recordingError}</div>
+        )}
+      </div>
+
+      <div className="shrink-0 border-y border-border bg-background/60 px-4 py-2.5">
+        <TimelineToolbar
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+          categoryCounts={categoryCounts}
+          activeCategories={activeCategories}
+          onToggleCategory={(category) => setActiveCategories((prev) => toggled(prev, category))}
+          errorCount={errorCount}
+          onlyErrors={onlyErrors}
+          onToggleErrors={() => setOnlyErrors((v) => !v)}
+          groupCounts={groupCounts}
+          activeGroups={activeGroups}
+          onToggleGroup={(group) => setActiveGroups((prev) => toggled(prev, group))}
+          sort={sort}
+          onSortChange={setSort}
+          hiddenBadge={
+            hiddenRules.length > 0
+              ? { count: hiddenEventCount, open: hiddenPanelOpen, onToggle: () => setHiddenPanelOpen((open) => !open) }
+              : undefined
+          }
+          clear={{ disabled: summary.eventCount === 0, confirming: confirmingClear, onClick: handleClearClick }}
+        />
+      </div>
+
+      {hiddenPanelOpen && hiddenRules.length > 0 && (
+        <div className="shrink-0">
+          <HiddenRequestsPanel
+            rules={hiddenRules}
+            showHidden={showHidden}
+            onShowHiddenChange={setShowHidden}
+            onRemove={(rule) => void unhideRoute(rule)}
+          />
+        </div>
+      )}
+
+      <div ref={listRef} onScroll={onListScroll} className="min-h-[120px] flex-1 overflow-y-auto px-2 py-2">
+        {visibleEvents.length === 0 ? (
+          <div className="px-2 pt-2">
             <EmptyState
-              icon={
-                searchQuery
-                  ? SearchIcon
-                  : activeFilters.size > 0
-                    ? filterDefs.find((d) => activeFilters.has(d.key))!.icon
-                    : ActivityIcon
-              }
+              icon={searchQuery ? SearchIcon : ActivityIcon}
               title={
                 searchQuery
                   ? t.session.emptyNothingFoundTitle
-                  : activeFilters.size > 0
-                    ? t.session.emptyFilteredTitle(
-                        filterDefs.filter((d) => activeFilters.has(d.key))
-                          .map((d) => d.label)
-                          .join(" + "),
-                      )
+                  : filtering
+                    ? t.session.emptyFilteredTitle(activeLabels.join(" + "))
                     : t.session.emptyNoEventsTitle
               }
               description={
                 searchQuery
                   ? t.session.emptyNothingFound(searchQuery)
-                  : activeFilters.size > 0
+                  : filtering
                     ? t.session.emptyFilteredDescription
                     : t.session.emptyNoEventsDescription
               }
             />
-          ) : (
-            <TimelineList events={visibleEvents} onSelectHttp={setDetailRequestId} />
-          )}
-        </div>
+          </div>
+        ) : (
+          <TimelineList
+            events={visibleEvents}
+            onSelectHttp={setDetailRequestId}
+            onHide={(path) => void hideRoute(path)}
+            isHidden={showHidden ? isHiddenEvent : undefined}
+          />
+        )}
       </div>
     </div>
   );

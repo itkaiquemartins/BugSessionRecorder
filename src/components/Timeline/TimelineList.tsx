@@ -4,12 +4,18 @@ import { EmptyState } from "@/components/EmptyState";
 import { ActivityIcon } from "@/components/icons";
 import { t } from "@/lib/i18n";
 
+/** Renders events in the order given — the caller sorts. */
 export function TimelineList({
   events,
   onSelectHttp,
+  onHide,
+  isHidden,
 }: {
   events: TimelineEvent[];
   onSelectHttp?: (requestId: string) => void;
+  onHide?: (path: string) => void;
+  /** Marks rows that match a hide rule (only present in the list while "Mostrar na timeline" is on). */
+  isHidden?: (event: TimelineEvent) => boolean;
 }) {
   if (events.length === 0) {
     return (
@@ -17,17 +23,10 @@ export function TimelineList({
     );
   }
 
-  const ordered = [...events].sort((a, b) => a.timestamp - b.timestamp);
-
   return (
-    <ul className="pl-0.5">
-      {ordered.map((event, index) => (
-        <TimelineItem
-          key={event.id}
-          event={event}
-          isLast={index === ordered.length - 1}
-          onSelect={onSelectHttp}
-        />
+    <ul className="flex flex-col gap-0.5">
+      {events.map((event) => (
+        <TimelineItem key={event.id} event={event} hidden={isHidden?.(event)} onSelect={onSelectHttp} onHide={onHide} />
       ))}
     </ul>
   );

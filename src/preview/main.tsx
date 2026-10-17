@@ -1,9 +1,4 @@
-import { installChromeMock, startFakeLiveFeed } from "./chrome-mock";
-installChromeMock();
-if (new URLSearchParams(window.location.search).has("livefeed")) {
-  startFakeLiveFeed();
-}
-
+import "./boot";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "@/sidepanel/App";

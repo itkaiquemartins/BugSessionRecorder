@@ -4,6 +4,8 @@
 // into the extension (only vite.config.preview.ts references this).
 import type { SessionSummary } from "@/types/messages";
 import type { TimelineEvent } from "@/types/timeline-event";
+import { buildStoreDemo } from "./store-demo";
+import type { DemoLang } from "./store-demo";
 
 const now = Date.now();
 const t = (secondsAgo: number) => now - secondsAgo * 1000;
@@ -48,6 +50,14 @@ const FAKE_TIMELINE: TimelineEvent[] = [
   http("r3", t(59), "POST", "/clientes", 500, "Internal Server Error", 2103),
   { id: "12", sessionId: "s", timestamp: t(58), type: "console-error", summary: "Console erro: Uncaught TypeError: cannot read 'id' of undefined" },
   http("r4", t(2), "GET", "/notificacoes", null),
+  http("r5", t(400), "GET", "/relatorios", 404, "Not Found", 95),
+  http("r6", t(250), "PUT", "/clientes/42", 422, "Unprocessable Entity", 220),
+  http("r7", t(150), "GET", "/dashboard/resumo", 200, "OK", 1840),
+  http("r8", t(30), "GET", "/api/externo", 0, "network error", 5000),
+  http("r9", t(380), "GET", "/legado", 301, "Moved Permanently", 52),
+  http("c1", t(300), "POST", "/collect", 204, "No Content", 38),
+  http("c2", t(200), "POST", "/collect", 204, "No Content", 41),
+  http("c3", t(90), "POST", "/collect", 204, "No Content", 36),
 ];
 
 const FAKE_SUMMARY: SessionSummary = {
@@ -64,6 +74,16 @@ const FAKE_SUMMARY: SessionSummary = {
 const listeners = { fn: () => {} };
 function fakeEvent() {
   return { addListener: (_f: any) => void 0, removeListener: (_f: any) => void 0 };
+}
+
+let MOCK_ORIGIN = "https://qa.sellit.app.br";
+let MOCK_TITLE = "Sellit";
+let REPLAY_OK_BODY = '{"id":42,"saved":true,"message":"Cliente salvo com sucesso"}';
+const MONITORED_KEY = "bsr_monitored_origins";
+
+function readMonitoredOrigins(): string[] {
+  const raw = localStorage.getItem(`chrome-mock:${MONITORED_KEY}`);
+  return raw ? (JSON.parse(raw) as string[]) : [MOCK_ORIGIN];
 }
 
 const storageListeners: Array<(changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void> = [];
@@ -106,17 +126,52 @@ const FAKE_DETAILS: Record<string, any> = {
   },
 };
 
+// `?demo=en|pt` swaps the fake data for a generic fictional shop, used to produce Web Store screenshots.
+const demoParam = new URLSearchParams(window.location.search).get("demo");
+if (demoParam === "en" || demoParam === "pt") {
+  const demo = buildStoreDemo(demoParam as DemoLang, now);
+  MOCK_ORIGIN = demo.origin;
+  MOCK_TITLE = demo.title;
+  REPLAY_OK_BODY = demo.replayOk;
+  FAKE_TIMELINE.splice(0, FAKE_TIMELINE.length, ...demo.timeline);
+  for (const key of Object.keys(FAKE_DETAILS)) delete FAKE_DETAILS[key];
+  Object.assign(FAKE_DETAILS, demo.details);
+  FAKE_SUMMARY.eventCount = demo.timeline.length;
+  FAKE_SUMMARY.requestCount = demo.timeline.filter((e) => e.type === "http").length;
+  FAKE_SUMMARY.errorCount = demo.timeline.filter(
+    (e) => e.type === "console-error" || (e.type === "http" && e.http?.status !== null && e.http !== undefined && (e.http.status === 0 || e.http.status >= 400)),
+  ).length;
+  FAKE_SUMMARY.startedAt = demo.startedAt;
+}
+
 const chromeMock = {
   runtime: {
     async sendMessage(message: any) {
       switch (message.kind) {
         case "get-session-summary":
         case "get-session-summary-for-tab":
-          return FAKE_SUMMARY;
+          return { ...FAKE_SUMMARY, isMonitored: readMonitoredOrigins().includes(MOCK_ORIGIN) };
         case "get-timeline-for-tab":
           return FAKE_TIMELINE;
+        case "get-request-auth-token":
+          return ["r1", "r3", "r6"].includes(message.requestId) ? "fake-session-token" : null;
+        case "replay-request": {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          const local = /localhost|127\.0\.0\.1/.test(message.targetOrigin);
+          const detail = FAKE_DETAILS[message.requestId]?.request;
+          const path = detail ? new URL(detail.url).pathname : "/";
+          return local
+            ? {
+                ok: true, url: `${message.targetOrigin}${path}`, status: 200, statusText: "OK", headers: {},
+                body: REPLAY_OK_BODY, durationMs: 87,
+              }
+            : { ok: true, url: `${message.targetOrigin}${path}`, status: 401, statusText: "Unauthorized", headers: {}, body: '{"error":"invalid_token"}', durationMs: 143 };
+        }
         case "get-monitored-sites":
-          return ["https://qa.sellit.app.br"];
+          return readMonitoredOrigins();
+        case "set-monitored-sites":
+          await chromeMock.storage.local.set({ [MONITORED_KEY]: message.origins });
+          return;
         case "get-http-detail":
           return FAKE_DETAILS[message.requestId] ?? { request: null, response: null };
         case "export-session": {
@@ -167,10 +222,10 @@ const chromeMock = {
   },
   tabs: {
     async query() {
-      return [{ id: 1, url: "https://qa.sellit.app.br/menu", title: "Sellit" }];
+      return [{ id: 1, url: `${MOCK_ORIGIN}/menu`, title: MOCK_TITLE }];
     },
     async get() {
-      return { id: 1, url: "https://qa.sellit.app.br/menu", title: "Sellit" };
+      return { id: 1, url: `${MOCK_ORIGIN}/menu`, title: MOCK_TITLE };
     },
     reload() {},
     onActivated: fakeEvent(),

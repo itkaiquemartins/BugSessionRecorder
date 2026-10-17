@@ -49,7 +49,7 @@
 <body>
 <div class="container">
   <h1>Política de Privacidade</h1>
-  <p class="updated">Bug Session Recorder — última atualização em 06 de julho de 2026</p>
+  <p class="updated">Bug Session Recorder — última atualização em 16 de outubro de 2026</p>
 
   <p>
     O Bug Session Recorder ("a extensão") é uma ferramenta para desenvolvedores que grava
@@ -62,15 +62,16 @@
   <div class="card">
     <ul>
       <li>Todos os dados capturados ficam <strong>armazenados localmente</strong> no seu navegador.</li>
-      <li>A extensão <strong>não envia dados para nenhum servidor externo</strong>.</li>
-      <li>A captura só acontece nos sites que <strong>você mesmo adiciona</strong> à lista de monitorados.</li>
+      <li>A extensão <strong>não envia dados para nenhum servidor externo</strong>. A única exceção é o recurso "Executar em", que só age quando você o aciona (veja abaixo).</li>
+      <li>Capturas de tela, gravações de tela e o uso do microfone <strong>só acontecem quando você aciona esses recursos</strong>, e os arquivos ficam apenas no seu computador.</li>
+      <li>Os dados só são <strong>salvos</strong> dos sites que <strong>você mesmo adiciona</strong> à lista de monitorados. Em qualquer outro site, o que a extensão chega a ver é descartado na hora, sem ser salvo nem enviado.</li>
       <li>Senhas, tokens e cookies são <strong>automaticamente ocultados</strong> antes de serem salvos.</li>
       <li>Você pode <strong>limpar o histórico</strong> ou remover um site monitorado a qualquer momento.</li>
     </ul>
   </div>
 
   <h2>Quais dados a extensão coleta</h2>
-  <p>Nos sites que você adicionar à lista de "sites monitorados", a extensão captura:</p>
+  <p>Nos sites em que você liga "Monitorar este site" (a lista de "sites monitorados"), a extensão captura e salva:</p>
   <ul>
     <li><strong>Interações na página:</strong> cliques (texto do elemento, seletor CSS, posição do clique), envios de formulário (sem os valores digitados) e navegações/trocas de rota.</li>
     <li><strong>Requisições de rede:</strong> método, URL, parâmetros de consulta, cabeçalhos e corpo das chamadas <code>fetch</code>/<code>XHR</code>, junto com a resposta correspondente (status, cabeçalhos, corpo e tempo de resposta).</li>
@@ -78,8 +79,26 @@
     <li><strong>Informações técnicas da sessão:</strong> URL, título da página, navegador, sistema operacional e resolução de tela.</li>
   </ul>
   <p>
-    A extensão <strong>não</strong> coleta senhas digitadas em campos do tipo <code>password</code>,
-    nem grava vídeo, áudio ou capturas de tela.
+    Como qualquer site pode ser monitorado, a extensão tem permissão para rodar em todas as páginas.
+    Nos sites que <strong>não</strong> estão na lista, os eventos que ela chega a observar são
+    descartados imediatamente, em memória, e nunca são salvos nem enviados a lugar algum.
+  </p>
+  <p>
+    A extensão <strong>não</strong> coleta senhas digitadas em campos do tipo <code>password</code>.
+    Ela também não grava vídeo, áudio ou capturas de tela de forma automática: esses recursos só
+    funcionam quando você os aciona manualmente, como descrito a seguir.
+  </p>
+
+  <h2>Capturas de tela, gravação de tela e microfone</h2>
+  <ul>
+    <li><strong>Screenshot:</strong> ao clicar no botão de screenshot, a extensão captura a aba visível naquele momento e salva a imagem (<code>.png</code>) como um download no seu computador.</li>
+    <li><strong>Gravação de tela:</strong> ao clicar em "Gravar tela", o próprio Chrome mostra o seletor de qual aba ou janela compartilhar. A gravação termina quando você a interrompe e é salva como um arquivo <code>.webm</code> no seu computador. O som da aba só entra se você marcar "Compartilhar áudio da aba" nesse seletor.</li>
+    <li><strong>Microfone:</strong> é opcional e fica desligado até você ativá-lo no painel de gravação. Quando ativado, o microfone só é usado durante a gravação, com a permissão do Chrome, e a sua voz é incluída no mesmo arquivo <code>.webm</code>.</li>
+  </ul>
+  <p>
+    Esses arquivos não são enviados a nenhum servidor pela extensão e não passam pelo mecanismo de
+    sanitização descrito abaixo, pois são imagens e áudio/vídeo do que está visível na tela. Avalie o
+    conteúdo antes de compartilhá-los.
   </p>
 
   <h2>Como os dados são tratados</h2>
@@ -94,25 +113,49 @@
   <h2>Onde os dados ficam armazenados</h2>
   <p>
     Todos os dados capturados são salvos localmente no navegador, usando <code>IndexedDB</code> e
-    <code>chrome.storage.local</code>. Nada é transmitido pela rede pela extensão — não há servidor,
-    backend ou serviço de analytics associado a ela. Apenas as últimas sessões são mantidas; sessões
-    mais antigas são removidas automaticamente para limitar o uso de espaço.
+    <code>chrome.storage.local</code>. A extensão não transmite esses dados pela rede por conta própria
+    — não há servidor, backend ou serviço de analytics associado a ela. Apenas as últimas sessões são
+    mantidas; sessões mais antigas são removidas automaticamente para limitar o uso de espaço.
+  </p>
+  <p>
+    Também ficam guardados localmente os ajustes que você define: a lista de sites monitorados, o
+    idioma escolhido, a última escolha sobre o microfone na gravação, as rotas que você escolheu
+    ocultar da timeline, os ambientes salvos para o recurso "Executar em" e, se você o informar, um
+    token de acesso para esse recurso. O token informado fica em
+    <code>chrome.storage.local</code> e nunca entra nos arquivos exportados; o token reaproveitado de
+    uma requisição fica apenas em <code>chrome.storage.session</code> e é apagado quando o navegador
+    é fechado.
+  </p>
+
+  <h2>Recurso "Executar em" (reenviar uma requisição)</h2>
+  <p>
+    Esse recurso é voltado a desenvolvedores. Ao clicar em um ambiente salvo, a extensão reenvia a
+    requisição capturada para o endereço que <strong>você mesmo escolheu</strong> (por exemplo,
+    <code>localhost</code> ou um ambiente de homologação), usando a mesma rota, parâmetros e corpo.
+    Os cabeçalhos sensíveis, que já foram ocultados na captura, <strong>não</strong> são reenviados.
+    Quando a requisição original tinha <code>Authorization</code>, a extensão o preenche apenas com um
+    token que você forneceu: o token da própria requisição (se você ligar "Usar token do site") ou o
+    token informado em Ajustes. É a única situação em que a extensão faz uma requisição de rede, e ela
+    só acontece por uma ação explícita sua.
   </p>
 
   <h2>Compartilhamento de dados</h2>
   <p>
     A extensão não vende, aluga nem transfere seus dados a terceiros. Os dados só saem do
-    armazenamento local quando <strong>você mesmo</strong> clica em "Compartilhar Bug" (ou exporta uma
-    requisição individual), momento em que um arquivo <code>.json</code> e/ou <code>.html</code> é
-    baixado diretamente para o seu computador através do próprio Chrome — o arquivo resultante é de
-    inteira responsabilidade e controle do usuário a partir do download.
+    armazenamento local quando <strong>você mesmo</strong> clica em "Compartilhar" (ou exporta uma
+    requisição individual em JSON), momento em que um arquivo <code>.json</code> e/ou <code>.html</code> é
+    baixado diretamente para o seu computador através do próprio Chrome. O mesmo vale para screenshots
+    e gravações de tela. O arquivo resultante é de inteira responsabilidade e controle do usuário a
+    partir do download.
   </p>
 
   <h2>Seu controle sobre os dados</h2>
   <ul>
-    <li>A captura só é ativada nos sites que você explicitamente adicionar em "Configurações".</li>
+    <li>Os dados só são salvos nos sites em que você liga o interruptor "Monitorar este site", no topo do painel da extensão. Em qualquer outro site, nada é guardado.</li>
     <li>Você pode remover um site da lista de monitorados a qualquer momento, interrompendo a captura.</li>
     <li>Você pode limpar o histórico da sessão atual a qualquer momento pelo próprio painel da extensão.</li>
+    <li>Você escolhe, a cada gravação, se quer incluir o microfone, e pode revogar a permissão do microfone nas configurações do Chrome.</li>
+    <li>Você pode remover a qualquer momento os ambientes salvos, as rotas ocultas e o token informado.</li>
     <li>Desinstalar a extensão remove todos os dados armazenados localmente por ela.</li>
   </ul>
 

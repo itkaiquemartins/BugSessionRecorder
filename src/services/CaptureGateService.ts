@@ -1,5 +1,8 @@
 const STORAGE_KEY = "bsr_monitored_origins";
 
+/** Exposed so UI hooks can react to changes made from another view via chrome.storage.onChanged. */
+export const MONITORED_ORIGINS_STORAGE_KEY = STORAGE_KEY;
+
 function normalizeOrigin(input: string): string | null {
   try {
     return new URL(input.includes("://") ? input : `https://${input}`).origin;

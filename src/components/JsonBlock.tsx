@@ -49,11 +49,11 @@ export function JsonBlock({ value }: { value: unknown }) {
 
   return (
     <div className="relative">
-      <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-background/60 p-3 pr-9 text-mono text-[11.5px] leading-relaxed text-foreground/90">
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-background/60 p-3 pr-9 text-mono text-[11.5px] leading-relaxed text-foreground/90">
         {result.isJson ? (
           <code dangerouslySetInnerHTML={{ __html: highlight(result.text) }} />
         ) : (
-          <code className="whitespace-pre-wrap break-words">{result.text}</code>
+          <code>{result.text}</code>
         )}
       </pre>
       <CopyButton text={result.text} label={t.jsonBlock.copyJson} className="absolute right-2 top-2" />

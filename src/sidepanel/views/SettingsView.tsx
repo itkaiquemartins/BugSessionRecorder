@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useMonitoredSites } from "@/hooks/useMonitoredSites";
 import { useLocale } from "@/hooks/useLocale";
 import { useReplayToken } from "@/hooks/useReplayToken";
+import { useHiddenRequests } from "@/hooks/useHiddenRequests";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
-import { PlusIcon, TrashIcon, CheckIcon, GlobeIcon, HelpCircleIcon } from "@/components/icons";
+import { HiddenRulesList } from "@/components/HiddenRulesList";
+import { TrashIcon, CheckIcon, GlobeIcon, HelpCircleIcon, EyeOffIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n";
@@ -26,7 +29,7 @@ async function fetchSiteTokenActive(): Promise<boolean> {
 }
 
 export function SettingsView() {
-  const { origins, currentOrigin, isCurrentMonitored, loading, addOrigin, removeOrigin } = useMonitoredSites();
+  const { origins, currentOrigin, loading, removeOrigin } = useMonitoredSites();
   const { override: localeOverride, setLocale } = useLocale();
   const { token: replayToken, saveToken: saveReplayToken } = useReplayToken();
   const [tokenInput, setTokenInput] = useState("");
@@ -34,6 +37,15 @@ export function SettingsView() {
   const [showTokenHelp, setShowTokenHelp] = useState(false);
   const [siteTokenActive, setSiteTokenActive] = useState(false);
   const [dismissSiteTokenDisplay, setDismissSiteTokenDisplay] = useState(false);
+  const { rules: hiddenRules, addRule: addHiddenRule, removeRule: unhideRoute } = useHiddenRequests();
+  const [hiddenInput, setHiddenInput] = useState("");
+  const [hiddenInvalid, setHiddenInvalid] = useState(false);
+
+  const submitHiddenRule = async () => {
+    const ok = await addHiddenRule(hiddenInput);
+    setHiddenInvalid(!ok);
+    if (ok) setHiddenInput("");
+  };
 
   useEffect(() => {
     if (replayToken !== null) setTokenInput(replayToken);
@@ -66,59 +78,21 @@ export function SettingsView() {
 
   if (loading) return null;
 
-  // Capture is decided at page load, so reload the tab right after enabling it
-  // for the current site — otherwise nothing is captured until a manual reload.
-  const monitorCurrent = async () => {
-    if (!currentOrigin) return;
-    await addOrigin(currentOrigin);
-    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (activeTab?.id !== undefined) chrome.tabs.reload(activeTab.id);
-  };
-
   return (
-    <div className="flex flex-col gap-5 p-4">
+    <div className="flex flex-col gap-6 p-4">
       <div className="flex flex-col gap-1">
         <p className="text-sm font-semibold text-foreground">{t.settings.title}</p>
         <p className="text-xs leading-relaxed text-muted-foreground">{t.settings.description}</p>
       </div>
 
-      {currentOrigin && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <GlobeIcon className="h-4 w-4" />
-            </span>
-            <div className="flex min-w-0 flex-col">
-              <span className="text-[11px] text-muted-foreground">{t.settings.currentSite}</span>
-              <span className="truncate text-sm font-medium text-foreground">{hostOf(currentOrigin)}</span>
-            </div>
-          </div>
-          {isCurrentMonitored ? (
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-success/12 px-2.5 py-1 text-[11px] font-medium text-success">
-              <CheckIcon className="h-3.5 w-3.5" />
-              {t.settings.active}
-            </span>
-          ) : (
-            <Button size="sm" onClick={monitorCurrent} className="shrink-0">
-              <PlusIcon className="h-3.5 w-3.5" />
-              {t.settings.monitor}
-            </Button>
-          )}
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t.settings.listLabel(origins.length)}</span>
+      <SettingsSection label={t.settings.listLabel(origins.length)}>
         {origins.length === 0 ? (
           <EmptyState icon={GlobeIcon} title={t.settings.emptyTitle} description={t.settings.emptyDescription} />
         ) : (
-          <ul className="flex flex-col gap-1.5">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card/40">
             {origins.map((origin) => (
-              <li
-                key={origin}
-                className="group flex items-center justify-between gap-2 rounded-lg border border-border bg-card/40 px-3 py-2 transition-colors hover:border-border-strong"
-              >
-                <div className="flex min-w-0 items-center gap-2">
+              <li key={origin} className="flex items-center justify-between gap-2 px-3.5 py-2.5 transition-colors hover:bg-muted/40">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
                   <span className="truncate text-[13px] text-foreground">{hostOf(origin)}</span>
                   {origin === currentOrigin && (
@@ -127,7 +101,7 @@ export function SettingsView() {
                 </div>
                 <button
                   onClick={() => removeOrigin(origin)}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-danger/12 hover:text-danger group-hover:opacity-100"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-danger/12 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                   aria-label={t.settings.removeAria(origin)}
                 >
                   <TrashIcon className="h-4 w-4" />
@@ -136,11 +110,46 @@ export function SettingsView() {
             ))}
           </ul>
         )}
-      </div>
+      </SettingsSection>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card/30 p-3.5">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t.settings.developersTitle}</span>
-        <div className="flex flex-col gap-2">
+      <SettingsSection label={t.hidden.title}>
+        <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card/40 p-3.5">
+          <p className="text-xs leading-relaxed text-muted-foreground">{t.hidden.description}</p>
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitHiddenRule();
+            }}
+          >
+            <input
+              type="text"
+              value={hiddenInput}
+              onChange={(e) => {
+                setHiddenInput(e.target.value);
+                setHiddenInvalid(false);
+              }}
+              placeholder={t.hidden.addPlaceholder}
+              aria-invalid={hiddenInvalid}
+              className={cn(
+                "min-w-0 flex-1 rounded-md border bg-card px-2.5 py-1.5 text-mono text-[12px] text-foreground outline-none focus:border-primary/50",
+                hiddenInvalid ? "border-danger/60" : "border-border",
+              )}
+            />
+            <Button type="submit" size="sm" variant="outline" disabled={!hiddenInput.trim()} className="shrink-0">
+              <EyeOffIcon className="h-3.5 w-3.5" />
+              {t.hidden.add}
+            </Button>
+          </form>
+          <p className={cn("text-[11px] leading-relaxed", hiddenInvalid ? "text-danger" : "text-muted-foreground/70")}>
+            {hiddenInvalid ? t.hidden.invalidRule : t.hidden.addHint}
+          </p>
+          <HiddenRulesList rules={hiddenRules} onRemove={(rule) => void unhideRoute(rule)} />
+        </div>
+      </SettingsSection>
+
+      <SettingsSection label={t.settings.developersTitle}>
+        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card/40 p-3.5">
           <div className="flex items-center gap-1.5">
             <span className="text-[13px] font-medium text-foreground">{t.settings.replayTokenTitle}</span>
             <button
@@ -194,28 +203,38 @@ export function SettingsView() {
             </Button>
           </div>
         </div>
-      </div>
+      </SettingsSection>
 
-      <div className="flex flex-col gap-2">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t.settings.languageTitle}</span>
-        <div className="flex flex-wrap gap-1.5">
+      <SettingsSection label={t.settings.languageTitle}>
+        <div role="radiogroup" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-card/40 p-1">
           {languageOptions.map((option) => (
             <button
               key={option.value}
               type="button"
+              role="radio"
+              aria-checked={localeOverride === option.value}
               onClick={() => setLocale(option.value)}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                "rounded-lg px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                 localeOverride === option.value
-                  ? "border-primary/40 bg-primary/12 text-primary"
-                  : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground",
+                  ? "bg-primary/15 text-primary shadow-sm"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {option.label}
             </button>
           ))}
         </div>
-      </div>
+      </SettingsSection>
     </div>
+  );
+}
+
+function SettingsSection({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</h3>
+      {children}
+    </section>
   );
 }
